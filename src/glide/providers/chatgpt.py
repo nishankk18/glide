@@ -422,6 +422,9 @@ class Transport:
     def stderr_tail(self) -> str:
         return ""
 
+    async def why_gone(self) -> str:
+        return ""
+
 
 _LIVE_PIDS: set[int] = set()
 
@@ -469,9 +472,19 @@ class ProcessTransport(Transport):
     def stderr_tail(self) -> str:
         return " | ".join(list(self._err)[-3:])[-400:]
 
+    async def why_gone(self) -> str:
+        """What a Codex that already exited said, as ": <its last lines>" or "".
+        It can exit before the first request is written; its reason is still
+        on stderr, so wait briefly for that to be read to the end."""
+        task = getattr(self, "_err_task", None)
+        if task is not None and not task.done():
+            await asyncio.wait({task}, timeout=1.0)
+        tail = self.stderr_tail()
+        return f": {tail}" if tail else ""
+
     async def send(self, msg: dict) -> None:
         if not self.proc or not self.proc.stdin or self.proc.stdin.is_closing():
-            raise ProviderError("the Codex CLI is not running")
+            raise ProviderError("the Codex CLI is not running" + await self.why_gone())
         self.proc.stdin.write((json.dumps(msg, separators=(",", ":")) + "\n").encode())
         try:
             await self.proc.stdin.drain()
@@ -576,7 +589,7 @@ class CodexClient:
 
     async def request(self, method: str, params: dict, timeout: float = 60) -> Any:
         if self.closed:
-            raise ProviderError("the Codex CLI is not running")
+            raise ProviderError("the Codex CLI is not running" + await self.t.why_gone())
         self._next += 1
         rid = self._next
         fut = asyncio.get_running_loop().create_future()
