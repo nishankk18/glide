@@ -90,9 +90,9 @@ struct StepGlyph: View {
     var body: some View {
         ZStack {
             switch status {
-            case .done:
-                Circle().fill(P.canopySoft)
-                Image(systemName: "checkmark").font(.system(size: 7.5, weight: .bold)).foregroundStyle(P.canopy)
+            case .done:  // finished work is ink; teal is for what Glide is doing now
+                Circle().fill(P.ink.opacity(0.07))
+                Image(systemName: "checkmark").font(.system(size: 7.5, weight: .bold)).foregroundStyle(P.ink2)
             case .active:
                 Circle().fill(P.canopySoft)
                 Circle().fill(P.canopy).frame(width: 6, height: 6)
@@ -127,12 +127,11 @@ struct PrimaryButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 12.5, weight: .semibold))
-            .foregroundStyle(.white)
+            .foregroundStyle(P.surface)
             .padding(.horizontal, 12)
             .frame(height: 28)
-            .background(RoundedRectangle(cornerRadius: Theme.Radius.button)
-                .fill(LinearGradient(colors: [P.canopyHi, configuration.isPressed ? P.canopyDeep : P.canopy], startPoint: .top, endPoint: .bottom)))
-            .shadow(color: P.canopy.opacity(0.35), radius: 4, y: 2)
+            .background(RoundedRectangle(cornerRadius: Theme.Radius.button).fill(P.ink))
+            .opacity(configuration.isPressed ? 0.8 : 1)
     }
 }
 
@@ -156,7 +155,7 @@ struct LinkButton: ButtonStyle {
     }
 }
 
-/// Switch tinted Canopy in every window state (the system switch greys out
+/// Switch drawn in ink in every window state (the system switch greys out
 /// in inactive windows, which reads as "off").
 struct CanopySwitch: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
@@ -165,8 +164,8 @@ struct CanopySwitch: ToggleStyle {
             Spacer()
             Button { configuration.isOn.toggle() } label: {
                 ZStack(alignment: configuration.isOn ? .trailing : .leading) {
-                    Capsule().fill(configuration.isOn ? P.canopy : P.ink.opacity(0.12)).frame(width: 32, height: 19)
-                    Circle().fill(.white).shadow(color: .black.opacity(0.2), radius: 1, y: 0.5).frame(width: 17, height: 17).padding(1)
+                    Capsule().fill(configuration.isOn ? P.ink : P.ink.opacity(0.12)).frame(width: 32, height: 19)
+                    Circle().fill(configuration.isOn ? P.surface : Color.white).shadow(color: .black.opacity(0.2), radius: 1, y: 0.5).frame(width: 17, height: 17).padding(1)
                 }
                 .animation(Theme.Motion.snappy, value: configuration.isOn)
             }

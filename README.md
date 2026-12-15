@@ -173,7 +173,14 @@ The app starts its own brain. Onboarding asks for three permissions, lets you pi
   </picture>
 </p>
 
-<p align="center"><sub><i>Welcome · the practice run that ends onboarding. Both are rendered by the app itself (`GlideApp --render-onboarding`).</i></sub></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/popover-dark.png">
+    <img src="docs/images/popover-light.png" alt="The Glide menu-bar popover: an ask field with a microphone, the Dry-run, Background, Drive and Guide switch, a running task with its steps and a Stop button, and recent tasks" width="360">
+  </picture>
+</p>
+
+<p align="center"><sub><i>Welcome · the practice run that ends onboarding · the menu-bar popover. Both are rendered by the app itself (`GlideApp --render-onboarding`).</i></sub></p>
 
 <p align="center">
   <img src="docs/images/guide.gif" alt="Glide Guide mode: a pointer, a label, a circle, an arrow and numbered steps appear over a practice app, ending with a Two steps answer card" width="100%">

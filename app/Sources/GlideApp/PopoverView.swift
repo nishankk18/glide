@@ -152,7 +152,7 @@ struct PopoverView: View {
         .padding(.trailing, 8)
         .frame(height: 40)
         .background(RoundedRectangle(cornerRadius: Theme.Radius.field).fill(P.surfaceSunken))
-        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.field).stroke(askFocused ? P.canopy.opacity(0.6) : P.hairline, lineWidth: askFocused ? 1.5 : 0.5))
+        .overlay(RoundedRectangle(cornerRadius: Theme.Radius.field).stroke(askFocused ? P.ink.opacity(0.4) : P.hairline, lineWidth: askFocused ? 1.5 : 0.5))
     }
 
     /// The talk shortcut, in words, right under the field (users asked for a
@@ -274,8 +274,6 @@ struct PopoverView: View {
                         }
                     }
                 }
-                .padding(10)
-                .background(RoundedRectangle(cornerRadius: Theme.Radius.card).fill(P.surfaceSunken))
                 .animation(Theme.Motion.soft, value: t.steps)
             }
         }
@@ -283,7 +281,7 @@ struct PopoverView: View {
 
     func stepRow(_ s: Step, time: Double) -> some View {
         HStack(spacing: 8) {
-            StepGlyph(status: s.status, time: time).background(Circle().fill(P.surfaceSunken))
+            StepGlyph(status: s.status, time: time).background(Circle().fill(P.surface))
             Text(s.text).font(s.status == .active || s.status == .waiting ? T.headline : T.body)
                 .foregroundStyle(s.status == .todo ? P.ink3 : P.ink).lineLimit(1)
             Spacer()
