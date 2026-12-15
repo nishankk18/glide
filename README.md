@@ -21,6 +21,7 @@
 
 <p>
   <a href="#-quick-start"><b>Quick start</b></a> ·
+  <a href="docs/TUTORIAL.md"><b>Tutorial</b></a> ·
   <a href="#-features"><b>Features</b></a> ·
   <a href="#-screenshots"><b>Screenshots</b></a> ·
   <a href="#-whats-new"><b>What's new</b></a> ·
@@ -79,6 +80,8 @@ git clone https://github.com/nishankk18/glide && cd glide
 make app                      # Python brain in .venv + Glide.app, one command
 open app/build/Glide.app
 ```
+
+New to Glide? The **[tutorial](docs/TUTORIAL.md)** goes from download to your first real task in about ten minutes.
 
 No API key yet? Pick **Demo** in onboarding: a scripted model that needs no key and no network. Or stay in the terminal:
 
@@ -197,7 +200,8 @@ New in this release:
 | **Mistyped numeric settings fail politely** | `GLIDE_FPS=four` used to end in a Python traceback. It now prints `GLIDE_FPS must be a number` and exits like any other config error. |
 | **Custom words for speech-to-text** | List names and jargon once (`stt_words = ["Jev", "Kubernetes"]`) and every transcription call gets them as a spelling hint: OpenAI, Groq, Gemini and the local Whisper server. Capped at 50 words, and a config file in a cloned repo cannot set it. |
 | **Voice works with only a Gemini key** | With Gemini as your model and no OpenAI key, push to talk used to fail asking for one. Glide now transcribes with Gemini, the company that already receives your screen. |
-| **Its own look** | A teal companion, icon and onboarding, with the onboarding contrast tests still passing in light and dark. |
+| **Its own look** | Ink on paper with a dot-grid stage and a glide path. Teal is kept for the companion and what it is doing right now; buttons, switches and finished steps are ink. Settings follows your Mac's accent colour. Contrast tests pass in light and dark. |
+| **A tutorial** | [docs/TUTORIAL.md](docs/TUTORIAL.md): install, first run, modes, voice, safety and troubleshooting. |
 | **Tests for all of it** | 1,782 Python and 371 Swift tests, all passing. |
 
 ## How it works
