@@ -1256,8 +1256,24 @@ def _running_apps() -> list[tuple[str, str]]:
     return out
 
 
+def _argv_text(value: str | None) -> str | None:
+    """Text from the command line as the UTF-8 it was typed in. Under a
+    non-UTF-8 locale (LC_ALL=en_US.ISO8859-1 on Linux) Python hands over the
+    bytes as surrogate escapes, which are not plain text to anything later."""
+    if not value or value.isascii():
+        return value
+    try:
+        return os.fsencode(value).decode("utf-8")
+    except (UnicodeError, ValueError):
+        return value
+
+
 def cmd_notes(args) -> int:
     from .app_notes import MAX_APPS, MAX_CHARS, MAX_LINES, AppNotes, AppNotesError, shown_name_hint
+
+    for name in ("app", "text"):
+        if isinstance(getattr(args, name, None), str):
+            setattr(args, name, _argv_text(getattr(args, name)))
 
     try:
         cfg = _config_from_args(args)

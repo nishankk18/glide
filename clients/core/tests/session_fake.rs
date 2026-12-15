@@ -291,11 +291,7 @@ fn session_create_carries_the_platform() {
         let (client_end, brain_end) = mem_pair();
         let mut b = Brain(brain_end);
         b.say("session.created", json!({"session": "s_2", "brain": "glide/0.2"}));
-        let mut c = Client::new(
-            ClientConfig::new("glide-test/0.1"),
-            client_end,
-            fakes::backends(None).0,
-        );
+        let mut c = Client::new(ClientConfig::new("glide-test/0.1"), client_end, fakes::backends(None).0);
         c.start(Duration::from_secs(1)).unwrap();
         (c, b)
     };
