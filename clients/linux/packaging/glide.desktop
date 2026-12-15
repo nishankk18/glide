@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Glide
+Comment=Open-source computer-use agent: full screen by default, Private mode for one app
+Exec=glide
+Icon=glide
+Terminal=true
+Categories=Utility;

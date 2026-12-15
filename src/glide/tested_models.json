@@ -1,0 +1,8 @@
+{
+  "about": "Models that passed the Glide benchmark (item 395). glide models marks them 'tested with Glide'. Add an id only after it passes the benchmark.",
+  "updated": "2026-12-15",
+  "models": {
+    "openrouter": [],
+    "vercel": []
+  }
+}
