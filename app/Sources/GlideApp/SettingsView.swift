@@ -220,7 +220,12 @@ struct SettingsView: View {
                     }
                 } else {
                     HStack {
-                        SecureField("Paste the key", text: $keyDraft.value)
+                        // A visible box: in a grouped form a bare SecureField draws no
+                        // border, and people could not find where to paste.
+                        SecureField("Paste the key", text: $keyDraft.value, prompt: Text("Paste your \(keyAccount) here"))
+                            .labelsHidden()
+                            .textFieldStyle(.roundedBorder)
+                            .accessibilityLabel("Paste the key for \(keyAccount)")
                         Button("Save") {
                             if keyDraft.save(using: { KeychainStore.save($0, account: keyAccount) }) {
                                 state.keySaved(account: keyAccount)
@@ -232,6 +237,16 @@ struct SettingsView: View {
                 Text("Keys stay in your login Keychain. Glide hands the selected model's key (and the OpenAI key, for voice) only to the brain it starts on this Mac, as that process's environment: never over the network, never to files or logs. Saving a key or changing the model restarts that brain. A brain you start yourself, or a remote one, uses its own environment.")
                     .font(T.callout).foregroundStyle(P.ink2)
             }
+        }
+        // Show the key that the chosen provider needs, not always OpenAI's.
+        .onAppear { syncKeyAccount() }
+        .onChange(of: state.provider) { _, _ in syncKeyAccount() }
+    }
+
+    func syncKeyAccount() {
+        if let account = BrainLaunch.provider(named: state.provider).keyAccount, BrainLaunch.keyAccounts.contains(account) {
+            keyAccount = account
+            keyDraft = KeychainDraft()
         }
     }
 
