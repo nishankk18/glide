@@ -351,3 +351,14 @@ def test_voice_that_stays_on_this_mac_is_never_moved_to_deepseek(monkeypatch):
     cfg = Config(provider="deepseek:deepseek-flash", decider="local")
     serve_notes(cfg)
     assert cfg.stt == Config().stt
+
+
+def test_serve_dictates_with_gemini_when_it_is_the_planner_and_openai_has_no_key(monkeypatch):
+    _clear_keys(monkeypatch)
+    monkeypatch.setenv("GEMINI_API_KEY", "x")
+    cfg = Config(provider="gemini:gemini-3.1-flash-lite", decider="local")
+    assert any("using gemini:" in n for n in serve_notes(cfg)) and cfg.stt == "gemini:"
+    monkeypatch.setenv("OPENAI_API_KEY", "x")  # a saved OpenAI key keeps the default
+    cfg = Config(provider="gemini:gemini-3.1-flash-lite", decider="local")
+    serve_notes(cfg)
+    assert cfg.stt == Config().stt

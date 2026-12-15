@@ -50,7 +50,7 @@
 
 ## 🤔 Why Glide
 
-| 0 | 0 | 4 | 10+ | 2,152 |
+| 0 | 0 | 4 | 10+ | 2,153 |
 | :---: | :---: | :---: | :---: | :---: |
 | telemetry | vendor SDKs | input modes | model providers | automated tests passing |
 
@@ -183,8 +183,9 @@ New in this release:
 | **Pasted click commands keep their meaning** | "right click" and "double click" written with a tab or a non-breaking space used to run as a plain left click. They now run as written. |
 | **Mistyped numeric settings fail politely** | `GLIDE_FPS=four` used to end in a Python traceback. It now prints `GLIDE_FPS must be a number` and exits like any other config error. |
 | **Custom words for speech-to-text** | List names and jargon once (`stt_words = ["Jev", "Kubernetes"]`) and every transcription call gets them as a spelling hint: OpenAI, Groq, Gemini and the local Whisper server. Capped at 50 words, and a config file in a cloned repo cannot set it. |
+| **Voice works with only a Gemini key** | With Gemini as your model and no OpenAI key, push to talk used to fail asking for one. Glide now transcribes with Gemini, the company that already receives your screen. |
 | **Its own look** | A teal companion, icon and onboarding, with the onboarding contrast tests still passing in light and dark. |
-| **Tests for all of it** | 1,781 Python and 371 Swift tests, all passing. |
+| **Tests for all of it** | 1,782 Python and 371 Swift tests, all passing. |
 
 ## How it works
 
@@ -440,7 +441,7 @@ Decision models (`--decider`): `openai:gpt-6-luna` (OpenAI Decisions API), `stru
 
 With `run --voice-file`, the decision model checks whether you were addressing Glide. If the model gives no answer, Glide skips that utterance and keeps listening. When the file ends without an accepted request, the command exits with code 3 if transcription or a decision failed, or code 1 for silence or background speech alone.
 
-Speech-to-text (`--stt`) for push to talk: `openai:gpt-4o-mini-transcribe` by default, `deepseek:asr`, `gemini:<model>`, or on this computer, with no key (table below). `glide serve` and the app use `deepseek:asr` by themselves when DeepSeek is the model and no OpenAI key is set.
+Speech-to-text (`--stt`) for push to talk: `openai:gpt-4o-mini-transcribe` by default, `deepseek:asr`, `gemini:<model>`, or on this computer, with no key (table below). `glide serve` and the app use `deepseek:asr` by themselves when DeepSeek is the model and no OpenAI key is set. The same goes for Gemini: with a Gemini model and no OpenAI key they use `gemini:`.
 
 | Model | Download | Notes |
 |---|---|---|
@@ -509,7 +510,7 @@ While Glide runs, it streams your screen to the model you pick, like other scree
 |---|---|---|
 | Your model (OpenRouter, OpenAI, Anthropic, Google, DeepSeek) | Newest frame, task, accessibility text, your notes for the app in use | Once per planning turn |
 | Live model (Google by default, or OpenAI) | Voice and screen | While Live is on: about 1 frame a second while you talk |
-| DeepSeek, if it is your model, no OpenAI key is saved and no speech model on this Mac is selected | Push-to-talk audio | Per push to talk |
+| DeepSeek or Google, if it is your model, no OpenAI key is saved and no speech model on this Mac is selected | Push-to-talk audio | Per push to talk |
 | OpenAI, if its key is saved | Push-to-talk audio, unless a speech model on this Mac is selected; the action and frame for the safety check | Per push to talk; per click or typed text |
 
 A local model keeps it all on your Mac. Settings > Privacy switches between the whole screen and Private mode.
