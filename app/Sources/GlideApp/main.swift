@@ -347,24 +347,19 @@ enum AppWindows {
     }
 }
 
-/// Menu-bar icon: template outline, with an orange dot during tasks or microphone capture.
+/// Menu-bar icon: template outline, with a teal dot during tasks or microphone capture.
 enum StatusIcon {
     static func image(running: Bool) -> NSImage {
         let size = NSSize(width: 18, height: 18)
         let img = NSImage(size: size, flipped: true) { _ in
             let k: CGFloat = 14 / 28
-            let p = NSBezierPath()
-            func pt(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: 2 + x * k, y: 2 + y * k) }
-            p.move(to: pt(3, 3))
-            p.line(to: pt(18.43, 7.34))
-            p.appendArc(withCenter: pt(16, 16), radius: 9 * k, startAngle: atan2(7.34 - 16, 18.43 - 16) * 180 / .pi,
-                        endAngle: atan2(18.43 - 16, 7.34 - 16) * 180 / .pi, clockwise: false)
-            p.close()
+            let p = NSBezierPath(cgPath: GliderShape.cgPath(scale: k, origin: CGPoint(x: 2, y: 2)))
+            p.lineJoinStyle = .round
             p.lineWidth = 1.4
             NSColor.black.setStroke()
             p.stroke()
             if running {
-                NSColor(srgbRed: 1, green: 0.384, blue: 0.2, alpha: 1).setFill()
+                NSColor(srgbRed: 0.07, green: 0.71, blue: 0.65, alpha: 1).setFill()
                 NSBezierPath(ovalIn: NSRect(x: 13, y: 13, width: 4, height: 4)).fill()
             }
             return true

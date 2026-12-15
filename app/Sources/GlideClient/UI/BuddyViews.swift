@@ -2,24 +2,33 @@ import SwiftUI
 
 /// The Drop: a circle (r 9, centre 16,16 in a 28 pt box) with a tangent point
 /// at (3, 3), which is the hotspot.
-public struct DropShape: Shape {
+public struct GliderShape: Shape {
     public init() {}
-    public func path(in rect: CGRect) -> Path {
-        let k = rect.width / 28
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * k, y: rect.minY + y * k) }
-        var path = Path()
-        path.move(to: p(3, 3))
-        path.addLine(to: p(18.43, 7.34))
-        let c = p(16, 16)
-        let a0 = atan2(7.34 - 16, 18.43 - 16)
-        let a1 = atan2(18.43 - 16, 7.34 - 16)
-        path.addArc(center: c, radius: 9 * k, startAngle: .radians(a0), endAngle: .radians(a1), clockwise: false)
+
+    /// A paper glider seen from above, nose at (3, 3) of a 28-unit box: the nose
+    /// is the hot spot, like the tip of an arrow pointer. Corners are rounded
+    /// (nose least, tail most) so it stays soft at 28 pt.
+    public static func cgPath(scale k: CGFloat, origin o: CGPoint = .zero) -> CGPath {
+        let v: [(x: CGFloat, y: CGFloat, r: CGFloat)] = [(3, 3, 1.0), (25, 10.5, 2.6), (19.5, 19.5, 3.2), (10.5, 25, 2.6)]
+        func p(_ i: Int) -> CGPoint { CGPoint(x: o.x + v[i % 4].x * k, y: o.y + v[i % 4].y * k) }
+        let path = CGMutablePath()
+        path.move(to: CGPoint(x: (p(3).x + p(0).x) / 2, y: (p(3).y + p(0).y) / 2))
+        for i in 0..<4 { path.addArc(tangent1End: p(i), tangent2End: p(i + 1), radius: v[i].r * k) }
         path.closeSubpath()
         return path
+    }
+
+    public func path(in rect: CGRect) -> Path {
+        Path(Self.cgPath(scale: rect.width / 28, origin: rect.origin))
     }
 }
 
 /// Inner glyph: pause bars, check or "!".
+extension BuddyState {
+    /// States that draw a pause, check or "!" inside the glider.
+    var showsGlyph: Bool { self == .paused || self == .waiting || self == .error || self == .done }
+}
+
 struct BuddyGlyph: View {
     let state: BuddyState
     var body: some View {
@@ -39,7 +48,7 @@ struct BuddyGlyph: View {
             }
         }
         .foregroundStyle(.white)
-        .position(x: 16, y: 16)
+        .position(x: 15, y: 15)
         .transition(.scale.combined(with: .opacity))
     }
 }
@@ -78,13 +87,13 @@ public struct BuddyView: View {
                     .frame(width: 22, height: 22)
                     .scaleEffect(reduce ? 1.3 : 1 + lv * 0.9)
                     .opacity(reduce ? 0.2 + lv * 0.5 : 0.55)
-                    .position(x: 16, y: 16)
+                    .position(x: 15, y: 15)
                 if !reduce {
                     Circle().stroke(Theme.Palette.canopy, lineWidth: 1.2)
                         .frame(width: 22, height: 22)
                         .scaleEffect(1.3 + lv * 1.3)
                         .opacity(0.22)
-                        .position(x: 16, y: 16)
+                        .position(x: 15, y: 15)
                 }
             }
             if let b = burst, b < 0.6 {
@@ -92,20 +101,25 @@ public struct BuddyView: View {
                     .frame(width: 22, height: 22)
                     .scaleEffect(0.6 + 1.6 * (b / 0.6))
                     .opacity(0.5 * (1 - b / 0.6))
-                    .position(x: 16, y: 16)
+                    .position(x: 15, y: 15)
             }
             // Two stacked fills so state colour crossfades instead of interpolating gradients.
-            DropShape().fill(Theme.Gradient.body(for: .idle)).opacity(state.usesCanopy ? 1 : 0)
-            DropShape().fill(Theme.Gradient.body(for: state)).opacity(state.usesCanopy ? 0 : 1)
+            GliderShape().fill(Theme.Gradient.body(for: .idle)).opacity(state.usesCanopy ? 1 : 0)
+            GliderShape().fill(Theme.Gradient.body(for: state)).opacity(state.usesCanopy ? 0 : 1)
             if state == .thinking {
-                ShimmerBand(time: time).frame(width: 28, height: 28).clipped().mask(DropShape())
+                ShimmerBand(time: time).frame(width: 28, height: 28).clipped().mask(GliderShape())
             }
-            Ellipse().fill(.white.opacity(0.35)).frame(width: 9, height: 6)
-                .rotationEffect(.degrees(-45)).position(x: 12.5, y: 12.5)
+            if !state.showsGlyph {  // the fold down the middle of the glider
+                Path { p in
+                    p.move(to: CGPoint(x: 6.5, y: 6.5))
+                    p.addLine(to: CGPoint(x: 17.5, y: 17.5))
+                }
+                .stroke(.white.opacity(0.5), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+            }
             if Theme.Accessibility.increaseContrast {
-                DropShape().stroke(Theme.Palette.ink.opacity(0.6), lineWidth: 2.6)
+                GliderShape().stroke(Theme.Palette.ink.opacity(0.6), lineWidth: 2.6)
             }
-            DropShape().stroke(.white.opacity(0.95), lineWidth: 1.6)
+            GliderShape().stroke(.white.opacity(0.95), lineWidth: 1.6)
             BuddyGlyph(state: state)
         }
         .frame(width: 28, height: 28)

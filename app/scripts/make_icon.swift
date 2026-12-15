@@ -39,7 +39,7 @@ func drawIcon(size px: Int) -> NSBitmapImageRep {
     let ctx = NSGraphicsContext(bitmapImageRep: rep)!.cgContext
     let cs = CGColorSpace(name: CGColorSpace.sRGB)!
 
-    // Flip to top-left origin so DropShape coordinates match SwiftUI directly.
+    // Flip to top-left origin so GliderShape coordinates match SwiftUI directly.
     ctx.translateBy(x: 0, y: s)
     ctx.scaleBy(x: 1, y: -1)
 
@@ -97,7 +97,7 @@ func drawIcon(size px: Int) -> NSBitmapImageRep {
     ctx.setLineWidth(max(1.0, s * 0.008))
     ctx.strokePath()
 
-    // Official Glide DropShape geometry (28x28 box: tip (3,3), tangent (18.43,7.34), circle (16,16) r=9).
+    // GliderShape geometry (28x28 box, nose at (3,3)).
     let dropBoxSize = box.width * 0.72
     let dropOrigin = CGPoint(
         x: box.midX - dropBoxSize * 0.50,
@@ -108,13 +108,14 @@ func drawIcon(size px: Int) -> NSBitmapImageRep {
         CGPoint(x: dropOrigin.x + x * k, y: dropOrigin.y + y * k)
     }
 
+    // Same glider as GliderShape in BuddyViews.swift.
+    let gv: [(CGFloat, CGFloat, CGFloat)] = [(3, 3, 1.0), (25, 10.5, 2.6), (19.5, 19.5, 3.2), (10.5, 25, 2.6)]
     let dropPath = CGMutablePath()
-    dropPath.move(to: pt(3, 3))
-    dropPath.addLine(to: pt(18.43, 7.34))
-    let c = pt(16, 16)
-    let a0 = atan2(7.34 - 16.0, 18.43 - 16.0)
-    let a1 = atan2(18.43 - 16.0, 7.34 - 16.0)
-    dropPath.addArc(center: c, radius: 9.0 * k, startAngle: a0, endAngle: a1, clockwise: false)
+    dropPath.move(to: pt((gv[3].0 + gv[0].0) / 2, (gv[3].1 + gv[0].1) / 2))
+    for i in 0..<4 {
+        let a = gv[i], b = gv[(i + 1) % 4]
+        dropPath.addArc(tangent1End: pt(a.0, a.1), tangent2End: pt(b.0, b.1), radius: a.2 * k)
+    }
     dropPath.closeSubpath()
 
     // Drop shadow under the Drop mark.
@@ -142,13 +143,13 @@ func drawIcon(size px: Int) -> NSBitmapImageRep {
     )
 
     // Signature tilted specular highlight pill (matching assets/glide-logo-light.png).
-    ctx.saveGState()
-    let specCenter = pt(13.6, 13.8)
-    ctx.translateBy(x: specCenter.x, y: specCenter.y)
-    ctx.rotate(by: -CGFloat.pi / 4.0)
-    let specRect = CGRect(x: -4.2 * k, y: -2.4 * k, width: 8.4 * k, height: 4.8 * k)
-    ctx.setFillColor(color(0xFFFFFF, alpha: 0.34))
-    ctx.fillEllipse(in: specRect)
+    ctx.saveGState()  // the fold down the middle
+    ctx.move(to: pt(6.5, 6.5))
+    ctx.addLine(to: pt(17.5, 17.5))
+    ctx.setStrokeColor(color(0xFFFFFF, alpha: 0.5))
+    ctx.setLineWidth(1.1 * k)
+    ctx.setLineCap(.round)
+    ctx.strokePath()
     ctx.restoreGState()
 
     ctx.restoreGState()  // unclip drop

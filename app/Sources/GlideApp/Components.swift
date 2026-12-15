@@ -9,8 +9,8 @@ typealias T = Theme.Typography
 struct DropMark: View {
     var size: CGFloat = 16
     var body: some View {
-        DropShape().fill(Theme.Gradient.body(for: .idle))
-            .overlay(DropShape().stroke(.white.opacity(0.9), lineWidth: 1))
+        GliderShape().fill(Theme.Gradient.body(for: .idle))
+            .overlay(GliderShape().stroke(.white.opacity(0.9), lineWidth: 1))
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
@@ -178,7 +178,7 @@ struct CanopySwitch: ToggleStyle {
 struct FormHeader: View {
     let text: String
     init(_ text: String) { self.text = text }
-    var body: some View { Text(text).font(T.caption).foregroundStyle(P.ink3) }
+    var body: some View { Text(text).font(T.caption.weight(.semibold)).foregroundStyle(P.ink2) }
 }
 
 func formatDuration(_ s: Double) -> String {

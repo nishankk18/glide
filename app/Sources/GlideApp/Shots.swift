@@ -54,6 +54,10 @@ enum Shots {
             w.contentViewController = NSHostingController(rootView: OnboardingView(state: state, flow: .walked(to: step)))
             w.titlebarAppearsTransparent = true
             w.titleVisibility = .hidden
+        case _ where name.hasPrefix("settings-"):  // settings-voice, settings-models, ...
+            w = AppWindows.make("settings", state: state)
+            let pane = SettingsView.Pane.allCases.first { $0.rawValue.lowercased() == name.dropFirst("settings-".count) }
+            w.contentViewController = NSHostingController(rootView: SettingsView(state: state, pane: pane ?? .general))
         default:
             w = AppWindows.make(name, state: state)
         }

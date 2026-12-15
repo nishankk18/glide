@@ -183,7 +183,14 @@ The app starts its own brain. Onboarding asks for three permissions, lets you pi
   </picture>
 </p>
 
-<p align="center"><sub><i>Welcome · the practice run that ends onboarding · the menu-bar popover. Both are rendered by the app itself (`GlideApp --render-onboarding`).</i></sub></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/settings-dark.png">
+    <img src="docs/images/settings-light.png" alt="Glide Settings: a plain sidebar and the General pane with input mode, speed and drawing options" width="560">
+  </picture>
+</p>
+
+<p align="center"><sub><i>Welcome · the practice run that ends onboarding · the menu-bar popover · Settings. Both are rendered by the app itself (`GlideApp --render-onboarding`).</i></sub></p>
 
 <p align="center">
   <img src="docs/images/guide.gif" alt="Glide Guide mode: a pointer, a label, a circle, an arrow and numbered steps appear over a practice app, ending with a Two steps answer card" width="100%">
@@ -200,6 +207,7 @@ New in this release:
 | **Mistyped numeric settings fail politely** | `GLIDE_FPS=four` used to end in a Python traceback. It now prints `GLIDE_FPS must be a number` and exits like any other config error. |
 | **Custom words for speech-to-text** | List names and jargon once (`stt_words = ["Jev", "Kubernetes"]`) and every transcription call gets them as a spelling hint: OpenAI, Groq, Gemini and the local Whisper server. Capped at 50 words, and a config file in a cloned repo cannot set it. |
 | **Voice works with only a Gemini key** | With Gemini as your model and no OpenAI key, push to talk used to fail asking for one. Glide now transcribes with Gemini, the company that already receives your screen. |
+| **A glider for a cursor** | The companion is a paper glider whose nose is the pointer tip, in the overlay, the menu bar and the app icon. |
 | **Its own look** | Ink on paper with a dot-grid stage and a glide path. Teal is kept for the companion and what it is doing right now; buttons, switches and finished steps are ink. Settings follows your Mac's accent colour. Contrast tests pass in light and dark. |
 | **A tutorial** | [docs/TUTORIAL.md](docs/TUTORIAL.md): install, first run, modes, voice, safety and troubleshooting. |
 | **Tests for all of it** | 1,782 Python and 371 Swift tests, all passing. |

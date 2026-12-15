@@ -7,15 +7,16 @@ struct SettingsView: View {
     enum Pane: String, CaseIterable, Identifiable {
         case general = "General", voice = "Voice", models = "Models", safety = "Safety", shortcuts = "Shortcuts", privacy = "Privacy", about = "About"
         var id: String { rawValue }
-        var icon: (String, Color) {
+        /// One line weight, no colour: the sidebar is a list of places, not a palette.
+        var icon: String {
             switch self {
-            case .general: return ("gearshape.fill", .gray)
-            case .voice: return ("mic.fill", P.canopy)
-            case .models: return ("cpu", P.sky)
-            case .safety: return ("shield.fill", P.hold)
-            case .shortcuts: return ("command", .gray)
-            case .privacy: return ("lock.fill", P.landed)
-            case .about: return ("info", .gray)
+            case .general: return "gearshape"
+            case .voice: return "mic"
+            case .models: return "cpu"
+            case .safety: return "shield"
+            case .shortcuts: return "command"
+            case .privacy: return "lock"
+            case .about: return "info.circle"
             }
         }
     }
@@ -35,9 +36,9 @@ struct SettingsView: View {
                 Label {
                     Text(p.rawValue).font(T.body)
                 } icon: {
-                    Image(systemName: p.icon.0).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white)
+                    Image(systemName: p.icon).font(.system(size: 13, weight: .regular))
+                        .foregroundStyle(pane == p ? Color.primary : P.ink2)
                         .frame(width: 20, height: 20)
-                        .background(RoundedRectangle(cornerRadius: 5).fill(p.icon.1.opacity(0.85)))
                 }
                 .tag(p)
             }
