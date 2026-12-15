@@ -66,7 +66,13 @@ Most screen agents are closed, tied to one model vendor and sold as a monthly pl
 
 ## 🚀 Quick start
 
-macOS 14 or later. You need the Command Line Tools (`xcode-select --install`, no Xcode) and Python 3.11+ or [uv](https://docs.astral.sh/uv/).
+<p>
+  <a href="https://github.com/nishankk18/glide/releases/latest/download/Glide-macOS.dmg"><img src="https://img.shields.io/badge/Download-Glide%20for%20macOS-12B5A6?style=for-the-badge&logo=apple&logoColor=white&labelColor=0E1222" alt="Download Glide for macOS (DMG)"></a>
+</p>
+
+**Download** (Apple silicon, macOS 14 or later): open the DMG and drag Glide to Applications. Glide is not signed with an Apple Developer ID yet, so macOS blocks the first open: go to System Settings > Privacy & Security and click **Open Anyway**. Once is enough. The app carries its own brain, so no developer tools are needed.
+
+**Or build from source.** You need the Command Line Tools (`xcode-select --install`, no Xcode) and Python 3.11+ or [uv](https://docs.astral.sh/uv/).
 
 ```bash
 git clone https://github.com/nishankk18/glide && cd glide
@@ -82,7 +88,7 @@ make doctor                   # what is missing, and how to fix it, in plain wor
 ```
 
 > [!NOTE]
-> There is no signed download yet: Glide builds from source and is ad-hoc signed on your Mac. `make app-stable` keeps the permissions you grant across rebuilds.
+> A source build is ad-hoc signed on your Mac. `make app-stable` keeps the permissions you grant across rebuilds.
 
 The app starts its own brain. Onboarding asks for three permissions, lets you pick a model and paste its key (saved in your login Keychain), tells you plainly what it will send and to whom (see [What leaves your computer](#what-leaves-your-computer)), then runs a **dry run** on a practice app that touches nothing on your Mac.
 
