@@ -43,6 +43,11 @@
 
 ---
 
+<p align="center">
+  <img src="docs/images/demo.gif" alt="Glide demo on the practice app: the companion flies to the search field, types Jev, presses Search and the result appears" width="100%">
+  <br><em>Ask for "Jev" → Glide types it → presses Search → done. Your pointer never moves.</em>
+</p>
+
 ## 🤔 Why Glide
 
 | 0 | 0 | 4 | 10+ | 2,152 |
@@ -163,6 +168,11 @@ The app starts its own brain. Onboarding asks for three permissions, lets you pi
 </p>
 
 <p align="center"><sub><i>Welcome · the practice run that ends onboarding. Both are rendered by the app itself (`GlideApp --render-onboarding`).</i></sub></p>
+
+<p align="center">
+  <img src="docs/images/guide.gif" alt="Glide Guide mode: a pointer, a label, a circle, an arrow and numbered steps appear over a practice app, ending with a Two steps answer card" width="100%">
+  <br><sub><i>Guide mode: point, label, circle, arrow, numbered steps. Frames are rendered by the app's own renderer, not a screen recording.</i></sub>
+</p>
 
 ## 🔧 What's new
 
@@ -554,6 +564,15 @@ Pull requests are welcome. Tests run offline with no network and no real input. 
 ```bash
 make test                     # Python tests, then Swift tests (CI runs the same on macOS)
 ```
+
+## ⭐ Star history
+
+<a href="https://star-history.com/#nishankk18/glide&Date">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=nishankk18/glide&type=Date&theme=dark">
+    <img src="https://api.star-history.com/svg?repos=nishankk18/glide&type=Date" alt="Glide star history chart" width="100%">
+  </picture>
+</a>
 
 ## License
 
