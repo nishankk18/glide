@@ -62,7 +62,6 @@ struct SettingsView: View {
                     .padding(.horizontal, 20).padding(.top, 14)
             }
         }
-        .tint(P.canopy)
         .frame(width: 700, height: 520)
     }
 

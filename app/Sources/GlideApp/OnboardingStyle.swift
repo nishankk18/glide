@@ -2,7 +2,9 @@ import AppKit
 import GlideClient
 import SwiftUI
 
-/// Onboarding look: big type, few colours, every text pair at least WCAG AA
+/// Onboarding look: ink on paper. Structure (buttons, selection, toggles) is
+/// drawn in ink; Glide's teal belongs to the companion and what it does, and
+/// to nothing else. Every text pair is at least WCAG AA
 /// (4.5:1) in light and dark. The colours are hex pairs so the contrast test
 /// can check the exact values drawn.
 enum OB {
@@ -13,12 +15,12 @@ enum OB {
     static let ink2Hex = Pair(light: 0x50555F, dark: 0xB4B9C4)
     static let surfaceHex = Pair(light: 0xFFFFFF, dark: 0x17191F)
     static let cardHex = Pair(light: 0xF6F7F9, dark: 0x22252D)
-    static let cardOnHex = Pair(light: 0xECFBF8, dark: 0x16332F)
-    /// Buttons and the selected border. White text on it passes AA in both modes.
-    static let actionHex = Pair(light: 0x0B7A70, dark: 0x0B7A70)
-    static let actionTextHex = Pair(light: 0xFFFFFF, dark: 0xFFFFFF)
+    static let cardOnHex = Pair(light: 0xEDEFF2, dark: 0x2C303A)
+    /// Buttons and the selected border: ink, so they read as part of the page.
+    static let actionHex = Pair(light: 0x15171C, dark: 0xF3F4F7)
+    static let actionTextHex = Pair(light: 0xFFFFFF, dark: 0x15171C)
     /// Accent text (links, "Selected"): on surface and card.
-    static let accentTextHex = Pair(light: 0x0B6E66, dark: 0x5EEAD4)
+    static let accentTextHex = Pair(light: 0x15171C, dark: 0xF3F4F7)
     /// Granted.
     static let okHex = Pair(light: 0x137A50, dark: 0x4FD39A)
     static let lineHex = Pair(light: 0xD5D8DE, dark: 0x3A3E48)
@@ -55,14 +57,24 @@ enum OB {
         ("button text", actionTextHex, actionHex),
     ]
 
-    /// The sky band: day in light mode, dusk in dark mode. Hero text sits on
-    /// its lightest (light) or darkest (dark) stop; both are checked.
-    static let skyLight: [UInt32] = [0xA9C6F2, 0xD3DCEF, 0xF8D9C2, 0xF6BE9E]
-    static let skyDark: [UInt32] = [0x121A33, 0x1E2747, 0x3B2E4A, 0x5A3542]
+    /// The stage band behind the art: a quiet sheet with a dot grid, like the
+    /// screen coordinates Glide works in. Hero text sits on it; both stops are checked.
+    static let skyLight: [UInt32] = [0xF2F4F6, 0xE8EBEF]
+    static let skyDark: [UInt32] = [0x101216, 0x171A20]
 
-    static func sky(_ scheme: ColorScheme) -> LinearGradient {
-        LinearGradient(colors: (scheme == .dark ? skyDark : skyLight).map { Color(nsColor: NSColor(hex: $0)) },
-                       startPoint: .top, endPoint: .bottom)
+    static func sky(_ scheme: ColorScheme) -> some View {
+        ZStack {
+            LinearGradient(colors: (scheme == .dark ? skyDark : skyLight).map { Color(nsColor: NSColor(hex: $0)) },
+                           startPoint: .top, endPoint: .bottom)
+            Canvas { ctx, size in  // one dot every 16 pt
+                let dot = Color(nsColor: NSColor(hex: scheme == .dark ? 0xFFFFFF : 0x15171C)).opacity(scheme == .dark ? 0.10 : 0.13)
+                for x in stride(from: CGFloat(8), to: size.width, by: 16) {
+                    for y in stride(from: CGFloat(8), to: size.height, by: 16) {
+                        ctx.fill(Path(ellipseIn: CGRect(x: x - 0.75, y: y - 0.75, width: 1.5, height: 1.5)), with: .color(dot))
+                    }
+                }
+            }
+        }
     }
 
     // MARK: - WCAG
@@ -121,11 +133,11 @@ struct OBPrimaryButton: ButtonStyle {
     @Environment(\.isEnabled) var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(.body, weight: .bold))
+            .font(.system(.body, weight: .semibold))
             .foregroundStyle(OB.actionText)
             .padding(.horizontal, 20)
             .frame(minHeight: 38)
-            .background(RoundedRectangle(cornerRadius: 10).fill(OB.action))
+            .background(RoundedRectangle(cornerRadius: 8).fill(OB.action))
             .opacity(enabled ? (configuration.isPressed ? 0.85 : 1) : 0.45)
             .contentShape(RoundedRectangle(cornerRadius: 10))
     }
@@ -154,6 +166,7 @@ struct OBTextButton: ButtonStyle {
         configuration.label
             .font(.system(.body, weight: .medium))
             .foregroundStyle(accent ? OB.accentText : OB.ink2)
+            .underline(accent, color: OB.accentText.opacity(0.45))
             .padding(.vertical, 6).padding(.horizontal, 4)
             .opacity(enabled ? (configuration.isPressed ? 0.6 : 1) : 0.45)
             .contentShape(Rectangle())
@@ -263,7 +276,7 @@ struct OBSwitch: View {
                 Text(isOn ? "On" : "Off").font(.system(.callout, weight: .semibold)).foregroundStyle(OB.ink2)
                 ZStack(alignment: isOn ? .trailing : .leading) {
                     Capsule().fill(isOn ? OB.action : OB.line).frame(width: 38, height: 22)
-                    Circle().fill(.white).frame(width: 18, height: 18).padding(2)
+                    Circle().fill(isOn ? OB.actionText : Color.white).frame(width: 18, height: 18).padding(2)
                         .shadow(color: .black.opacity(0.2), radius: 1, y: 0.5)
                 }
             }

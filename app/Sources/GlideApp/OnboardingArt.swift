@@ -64,12 +64,17 @@ struct WelcomeArt: View {
     @State private var float = false
     var body: some View {
         ZStack {
-            ForEach(0..<3) { i in
-                Circle().stroke(Color.white.opacity(0.35 - Double(i) * 0.1), lineWidth: 1.5)
-                    .frame(width: 150 + CGFloat(i) * 70, height: 150 + CGFloat(i) * 70)
+            // The glide path: where the companion came from, as a dotted line
+            // across the grid, with the companion at the end of it.
+            Path { p in
+                p.move(to: CGPoint(x: 30, y: 236))
+                p.addCurve(to: CGPoint(x: 296, y: 138), control1: CGPoint(x: 150, y: 246), control2: CGPoint(x: 214, y: 92))
             }
+            .stroke(OB.heroInk.opacity(0.34), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [1, 8]))
+            .frame(width: 620, height: 260)
+            Circle().fill(OB.heroInk.opacity(0.5)).frame(width: 7, height: 7).offset(x: -280, y: 106)
             BuddyView(state: .idle).scaleEffect(3.4)
-                .offset(y: float ? -6 : 6)
+                .offset(y: float ? -4 : 4)
         }
         .offset(y: -150)
         .onAppear {

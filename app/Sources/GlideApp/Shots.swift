@@ -71,6 +71,14 @@ enum Shots {
                 try? String(w.windowNumber).write(toFile: argv[i + 1], atomically: true, encoding: .utf8)
             }
             print("window \(w.windowNumber) \(s)")
+            // `--out FILE.png`: draw the window's own content into a file. Needs no
+            // Screen Recording permission, unlike `screencapture -l`.
+            if let i = argv.firstIndex(of: "--out"), i + 1 < argv.count, let v = w.contentView,
+               let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) {
+                v.cacheDisplay(in: v.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: argv[i + 1]))
+                exit(0)
+            }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 4) { exit(0) }
         app.run()

@@ -222,7 +222,7 @@ struct OnboardingView: View {
     var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(copy.title)
-                .font(.system(size: titleSize, weight: .bold)).tracking(-0.6)
+                .font(.system(size: titleSize, weight: .semibold)).tracking(-0.8)
                 .foregroundStyle(OB.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .obLabel(copy.title)
