@@ -18,7 +18,7 @@ from pathlib import Path
 
 try:
     import fcntl
-except ImportError:  # Windows: no flock; the atomic replace still keeps the file whole
+except ImportError:  # Windows: no flock; _lock_windows locks the same file with msvcrt
     fcntl = None
 
 FILE_NAME = "app-notes.json"
@@ -26,6 +26,24 @@ MAX_APPS = 10
 MAX_LINES = 5  # per app
 MAX_CHARS = 200  # per line
 MAX_APP_NAME = 256
+
+
+def _lock_windows(fd: int, timeout_s: float = 30.0) -> None:
+    """Take the lock file's first byte, waiting for another writer to finish.
+    Windows locks belong to the handle, so this also holds between threads."""
+    import msvcrt  # Windows only
+    import time
+
+    deadline = time.monotonic() + timeout_s
+    while True:
+        try:
+            os.lseek(fd, 0, os.SEEK_SET)
+            msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)  # type: ignore[attr-defined]
+            return
+        except OSError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.01)
 
 
 class AppNotesError(ValueError):
@@ -137,17 +155,16 @@ class AppNotes:
     def _locked(self):
         """One writer at a time (the app and a terminal can both change notes):
         an exclusive flock on a lock file next to the notes for the whole
-        read-modify-write. Where flock is missing (Windows) writes still go
-        through a unique temp file and an atomic replace, so the file stays
-        whole; only a simultaneous change could be lost there."""
+        read-modify-write. Where flock is missing (Windows) the same lock
+        file is locked with msvcrt instead."""
         # Private like the rest of the data folder (tasks, control endpoint).
         self.path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        if fcntl is None:
-            yield
-            return
         fd = os.open(self.path.with_name(self.path.name + ".lock"), os.O_CREAT | os.O_RDWR, 0o600)
         try:
-            fcntl.flock(fd, fcntl.LOCK_EX)
+            if fcntl is not None:
+                fcntl.flock(fd, fcntl.LOCK_EX)
+            else:
+                _lock_windows(fd)
             yield
         finally:
             os.close(fd)  # closing releases the lock

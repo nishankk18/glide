@@ -58,6 +58,7 @@ import unicodedata
 from dataclasses import dataclass
 from typing import Awaitable, Callable, Iterable, Sequence
 
+from ..act.keys import delete_is_forward
 from ..commands import (
     Command,
     command_element,
@@ -407,11 +408,18 @@ class SafetyGate:
         else:
             return set()
         keys |= self.held_keys(held)
-        return {_unside(k) for k in keys}
+        return {self._key(k) for k in keys}
+
+    def _key(self, k: str) -> str:
+        """A key as the client's keyboard names it. A brain on Windows parses
+        `delete` as forwarddelete (act/keys.normalize_key); for a macOS client
+        that is still Delete, and Cmd+Delete must ask."""
+        k = _unside(k)
+        return "delete" if k == "forwarddelete" and self.platform == "macos" and delete_is_forward() else k
 
     def held_keys(self, held: Iterable[str] = ()) -> set[str]:
         """Keys held down: by earlier planned lines and by lines that ran."""
-        return {_unside(k) for k in set(held) | self.held} - {"mouse"}
+        return {self._key(k) for k in set(held) | self.held} - {"mouse"}
 
     def mouse_held(self, held: Iterable[str] = ()) -> bool:
         return "mouse" in set(held) | self.held

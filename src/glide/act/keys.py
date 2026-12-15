@@ -164,6 +164,11 @@ MODIFIER_FLAGS: dict[str, int] = {
 MODIFIERS = frozenset(MODIFIER_FLAGS)
 
 
+def delete_is_forward() -> bool:
+    """True where this brain reads the word `delete` as forward delete (Windows)."""
+    return sys.platform == "win32"
+
+
 def normalize_key(name: str) -> str | None:
     """Return the canonical key name, or None if unknown."""
     k = name.strip().lower()
@@ -173,7 +178,7 @@ def normalize_key(name: str) -> str | None:
         return k
     # Keep the internal Quartz names stable across platforms. On Windows
     # the literal Delete key is forward delete, while Backspace remains 0x08.
-    if sys.platform == "win32" and k == "delete":
+    if delete_is_forward() and k == "delete":
         return "forwarddelete"
     k = ALIASES.get(k, k)
     return k if k in KEY_CODES else None
