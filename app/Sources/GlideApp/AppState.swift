@@ -639,8 +639,17 @@ final class AppState: ObservableObject {
         }
     }
 
+    /// Asked at most once per launch: macOS shows its own "Glide would like to
+    /// control this computer" prompt, which is the only way the app gets listed
+    /// under Accessibility. Without it every click and keystroke is dropped.
+    private var askedForAccessibility = false
+
     func openSession(at url: URL) {
         session?.close()
+        if !quietSessions, !askedForAccessibility, !AXPermission.trusted {
+            askedForAccessibility = true
+            _ = AXPermission.check(prompt: true)
+        }
         var cfg = SessionConfig()
         cfg.brainURL = url
         cfg.mode = effectiveMode

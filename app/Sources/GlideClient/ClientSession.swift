@@ -313,6 +313,15 @@ public final class ClientSession {
                 await MainActor.run {
                     self.capturing = false
                     self.events.log("capture failed: \(error.localizedDescription)")
+                    // Screen Recording may be granted a moment later (the user is in
+                    // System Settings right now): try again instead of staying blind
+                    // until the next launch. Private mode has its own retry below.
+                    guard !self.config.isPrivate else { return }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+                        guard let self, self.connection.isOpen, !self.capturing, self.capturer === c else { return }
+                        c.stop()
+                        self.startCapture()
+                    }
                 }
             }
         }

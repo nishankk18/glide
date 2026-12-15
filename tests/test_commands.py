@@ -90,3 +90,27 @@ def test_code_fences_and_flush():
     out = parse_all(text)
     assert [c.verb for c in out] == ["click", "press", "done"]
     assert [c.index for c in out] == [0, 1, 2]
+
+
+def test_model_space_knows_the_families_that_point_on_a_grid():
+    from glide.commands import NORM1000, PIXELS, model_space
+
+    assert model_space("google/gemini-3.1-flash-lite") == NORM1000
+    assert model_space("bonsai-2:27b") == NORM1000
+    assert model_space("qwen2.5vl:7b") == PIXELS and model_space("gpt-6-luna") == PIXELS
+
+
+def test_line_parser_forgives_copied_grammar_but_never_touches_quoted_text():
+    from glide.commands import Command, LineParser, tidy_line
+
+    assert tidy_line("click 100 455 [left]") == "click 100 455 left"
+    assert tidy_line("click 1237 900 [left] [x3]") == "click 1237 900 left x3"
+    assert tidy_line("click 105 373 move 105 373") == "click 105 373"
+    assert tidy_line("click 105 373 move 300 40") == "click 105 373 move 300 40"  # a real second move is not dropped
+    assert tidy_line('type "press [left] to go back"') == 'type "press [left] to go back"'
+    p = LineParser(width=1280, height=800)
+    got = [getattr(x, "command", x) for x in p.feed("click 100 455 [left]\nclick 105 373 move 105 373\n")]
+    assert [isinstance(c, Command) and (c.verb, c.args["x"], c.args["y"]) for c in got] == [
+        ("click", 100, 455),
+        ("click", 105, 373),
+    ]

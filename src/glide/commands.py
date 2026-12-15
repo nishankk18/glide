@@ -615,6 +615,25 @@ def grid_to_frame(cmd: Command, width: int, height: int) -> Parsed:
     return out
 
 
+_BRACKETED = re.compile(r"\[(left|right|middle|x\d+)\]")
+_CLICK_THEN_SAME_MOVE = re.compile(
+    r"^((?:click|double)\s+(\d+)\s+(\d+)(?:\s+(?:left|right|middle))?(?:\s+x\d+)?)\s+move\s+\2\s+\3\s*$"
+)
+
+
+def tidy_line(line: str) -> str:
+    """Undo two habits of small local models, which copy the grammar table
+    too literally: `click 10 20 [left]` (the brackets that mark an optional
+    word) and `click 10 20 move 10 20` (two entries of the table run
+    together; the move to the same point adds nothing). Lines with quoted
+    text are left alone, so typed text is never rewritten."""
+    if '"' in line or "'" in line:
+        return line
+    line = _BRACKETED.sub(r"\1", line)
+    m = _CLICK_THEN_SAME_MOVE.match(line.strip())
+    return m.group(1) if m else line
+
+
 @dataclass
 class LineParser:
     """Feed streamed text; get complete, validated commands back immediately.
@@ -661,6 +680,7 @@ class LineParser:
             if not rest or re.fullmatch(r"[A-Za-z0-9_-]+", rest) and rest.lower() not in VERBS:
                 return []
             line = rest
+        line = tidy_line(line)
         if self.space == NORM1000:
             # Validate on the grid (0..1000 inclusive), then convert.
             p = parse_line(line, width=GRID + 1, height=GRID + 1, index=self.count, elements=self.elements)
@@ -694,6 +714,12 @@ def coordinate_space(provider, override: str | None = None) -> str:
     return space if space in COORDINATE_SPACES else PIXELS
 
 
+# Model families that point on a 0-1000 grid whatever the image size. Gemini
+# documents it; bonsai was measured on Ollama (14 of 14 clicks on the grid,
+# 9 of 14 read as pixels, at the default 1280 px frame).
+NORM1000_MODELS = ("gemini", "bonsai")
+
+
 def model_space(model: str) -> str:
     """Convention by model id, for adapters that serve many vendors' models."""
-    return NORM1000 if "gemini" in model.lower() else PIXELS
+    return NORM1000 if any(name in model.lower() for name in NORM1000_MODELS) else PIXELS

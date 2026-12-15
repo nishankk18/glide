@@ -388,7 +388,10 @@ class SessionBrain(Brain):
                 self._recoveries += 1
                 self.feedback.append(f"{cmd.raw} did not run ({error.split(':')[0]}): {hint}")
             else:
-                self.killswitch.trigger("command failed or denied")
+                # A sentence from the client (missing Accessibility, say) is the
+                # reason the user needs; a bare code or a denial keeps the old words.
+                plain = isinstance(error, str) and " " in error and len(error) < 240
+                self.killswitch.trigger(error if plain else "command failed or denied")
         elif cmd.verb in MUTATING:
             self._recoveries = 0
 

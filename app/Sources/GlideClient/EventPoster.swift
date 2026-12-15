@@ -21,7 +21,9 @@ public enum PostError: Error, CustomStringConvertible, Equatable {
     public var description: String {
         switch self {
         case .createFailed(let k): return "could not create \(k) event"
-        case .noPostAccess: return "no permission to post events (Accessibility)"
+        case .noPostAccess:
+            return "Glide has no Accessibility permission, so it cannot click or type. Turn it on in System Settings > "
+                + "Privacy & Security > Accessibility, then reopen Glide."
         }
     }
 }
@@ -99,6 +101,9 @@ public final class CGEventPoster: EventPoster {
     private var downStrokes: [String: KeyStroke] = [:]
 
     public func post(_ e: OSEvent, to target: PostTarget) throws {
+        // Without the permission macOS drops posted events silently, and the
+        // step used to come back "done" with nothing typed. Say so instead.
+        if e.kind != .sleep, !Self.canPost { throw PostError.noPostAccess }
         let point = (e.x != nil && e.y != nil) ? CGPoint(x: e.x!, y: e.y!) : currentPoint(target)
         switch e.kind {
         case .sleep:

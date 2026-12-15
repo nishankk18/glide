@@ -72,6 +72,13 @@ def moves_focus(cmd: Command) -> bool:
     return v == "press" and not set(a["keys"]) <= MODIFIER_KEYS
 
 
+LOCAL_VENDORS = frozenset({"ollama", "lmstudio", "vllm"})
+LOCAL_MODEL_HINT = (
+    "Act by clicking the control you can see in the screenshot. Do not use keyboard shortcuts unless the "
+    "request names one. One command per line."
+)
+
+
 @dataclass
 class BrainConfig:
     max_turns: int = 6
@@ -258,6 +265,9 @@ class Brain:
         self.decider = decider
         self.ring = ring
         self.space = coordinate_space(provider, (config or BrainConfig()).coordinate_space)
+        # Small models on this computer reach for invented shortcuts; told to
+        # click what they see, a 7B vision model went from 3 to 7 of 8 targets.
+        self.local_model = getattr(provider, "vendor", "") in LOCAL_VENDORS
         self.executor = executor
         self.gate = gate
         self.clock = clock
@@ -1002,7 +1012,7 @@ class Brain:
             notes=self.tasks.notes(a.id if a else None),
             transcript=self.transcript,
             cursor_px=cursor_px,
-            hints=self.hints,
+            hints=self.hints + ([LOCAL_MODEL_HINT] if self.local_model and not self.cfg.guide else []),
             dry_run=self.cfg.dry_run,
             space=self.space,
             elements=table.lines(self.space) if table else None,
