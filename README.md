@@ -6,7 +6,7 @@
 
 ### Talk, it clicks.
 
-**The open-source voice and screen agent for macOS that works with any model.** Say what you want done; Glide watches your screen, plans with the model you choose (OpenAI, Anthropic, Gemini, OpenRouter or one on your own Mac) and does it, behind a safety gate you can stop with Esc twice.
+**The open-source OpenAI Skydive alternative: a voice and screen AI agent for macOS that works with any model.** Say what you want done; Glide watches your screen, plans with the model you choose (OpenAI, Anthropic, Gemini, OpenRouter or one on your own Mac) and does it, behind a safety gate you can stop with Esc twice.
 
 <p>
   <a href="https://github.com/nishankk18/glide/stargazers"><img src="https://img.shields.io/github/stars/nishankk18/glide?style=flat-square&color=12B5A6&logo=github&logoColor=white&label=Stars&labelColor=0E1222" alt="GitHub stars"></a>
@@ -519,6 +519,10 @@ Glide acts for you and stays out of your way, and you can always stop it:
 Report vulnerabilities privately; see [SECURITY.md](SECURITY.md).
 
 ## FAQ
+
+**Is Glide an open-source alternative to OpenAI Skydive?** Yes. Glide is a free, MIT-licensed computer-use agent for the Mac: you talk or type, it sees your screen and clicks, types and scrolls for you. Unlike a single-vendor product, it works with OpenAI, Anthropic Claude, Google Gemini, OpenRouter, DeepSeek, or a local model through Ollama or LM Studio.
+
+**Can I control my Mac by voice with a local model?** Yes. Pick an Ollama or LM Studio model as the planner and a speech model on this Mac for voice, and nothing leaves the machine.
 
 **Do I need an API key?** Not to try it: the Demo model is scripted and runs offline, and a local model through Ollama needs no key. For real work, one OpenRouter key gives you most models; OpenAI, Anthropic and Gemini keys work directly.
 
