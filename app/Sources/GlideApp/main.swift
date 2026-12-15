@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import Carbon
 import Combine
@@ -414,6 +415,18 @@ let argv = CommandLine.arguments
 let app = NSApplication.shared
 if let i = argv.firstIndex(of: "--render-onboarding"), i + 1 < argv.count {
     exit(MainActor.assumeIsolated { OnboardingRender.run(to: argv[i + 1]) } ? 0 : 1)
+} else if let i = argv.firstIndex(of: "--permissions"), i + 1 < argv.count {
+    // What macOS grants this very app, written as JSON. Launch it with
+    // `open -n Glide.app --args --permissions FILE` so the answer is the app's own.
+    let report: [String: Any] = [
+        "screen_recording": CGPreflightScreenCaptureAccess(),
+        "accessibility": AXIsProcessTrusted(),
+        "microphone": AVCaptureDevice.authorizationStatus(for: .audio) == .authorized,
+        "bundle": Bundle.main.bundlePath,
+    ]
+    let data = (try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])) ?? Data()
+    try? data.write(to: URL(fileURLWithPath: argv[i + 1]))
+    exit(0)
 } else if let i = argv.firstIndex(of: "--shot"), i + 1 < argv.count {
     Shots.run(name: argv[i + 1], argv: argv)
 } else if let i = argv.firstIndex(of: "--self-test"), i + 1 < argv.count {
