@@ -1367,6 +1367,17 @@ def serve_notes(cfg: Config) -> list[str]:
     if own_stt and not _vendor_has_key(cfg, cfg.stt) and _vendor_has_key(cfg, cfg.provider):
         notes.append(f"speech-to-text {cfg.stt} has no key, using {own_stt}")
         cfg.stt = own_stt
+    if not _vendor_has_key(cfg, cfg.stt):
+        # Still no key for speech-to-text: a speech model already downloaded
+        # to this computer needs none, and the voice then never leaves it.
+        from .audio import local_speech
+
+        ready = next(
+            (m for m in local_speech.MODELS if local_speech.installed(m) and not local_speech.problem(m)), None
+        )
+        if ready:
+            notes.append(f"speech-to-text {cfg.stt} has no key, using {ready} on this computer")
+            cfg.stt = ready
     from_app = os.environ.get(APP_KEYS_ENV)
     key_vendor = _key_vendor(cfg.provider)
     if not _vendor_has_key(cfg, cfg.provider):

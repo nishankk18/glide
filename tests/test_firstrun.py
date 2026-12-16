@@ -40,6 +40,10 @@ ALL_OK = [
 
 
 def _clear_keys(monkeypatch):
+    # No speech model on this computer either, whatever the developer's own machine has.
+    from glide.audio import local_speech
+
+    monkeypatch.setattr(local_speech, "installed", lambda spec: False)
     for name in (
         "OPENAI_API_KEY",
         "ANTHROPIC_API_KEY",
@@ -360,5 +364,19 @@ def test_serve_dictates_with_gemini_when_it_is_the_planner_and_openai_has_no_key
     assert any("using gemini:" in n for n in serve_notes(cfg)) and cfg.stt == "gemini:"
     monkeypatch.setenv("OPENAI_API_KEY", "x")  # a saved OpenAI key keeps the default
     cfg = Config(provider="gemini:gemini-3.1-flash-lite", decider="local")
+    serve_notes(cfg)
+    assert cfg.stt == Config().stt
+
+
+def test_serve_uses_a_downloaded_speech_model_when_no_key_covers_voice(monkeypatch):
+    from glide.audio import local_speech
+
+    _clear_keys(monkeypatch)
+    monkeypatch.setattr(local_speech, "installed", lambda spec: spec == "parakeet:v3")
+    monkeypatch.setattr(local_speech, "problem", lambda spec: None)
+    cfg = Config(provider="ollama:bonsai-2:27b", decider="local")
+    assert any("on this computer" in n for n in serve_notes(cfg)) and cfg.stt == "parakeet:v3"
+    monkeypatch.setenv("OPENAI_API_KEY", "x")  # a key for the configured speech-to-text keeps it
+    cfg = Config(provider="ollama:bonsai-2:27b", decider="local")
     serve_notes(cfg)
     assert cfg.stt == Config().stt
