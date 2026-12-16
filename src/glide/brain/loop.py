@@ -1411,7 +1411,9 @@ class Brain:
                 break
             await asyncio.sleep(0.1)
         # The same lines the planner reads: names, values and what is a button.
-        state = "\n".join(table.lines(self.space, brief=True)) if table else ""
+        # Capped: on a web page a hundred lines took longer to read than the
+        # check's time limit, and its verdict was lost.
+        state = "\n".join(table.lines(self.space, limit=30, brief=True)) if table else ""
         if not state:
             return None
         text = (
@@ -1420,7 +1422,7 @@ class Brain:
         )
         out = ""
         try:
-            async with asyncio.timeout(10):
+            async with asyncio.timeout(20):
                 async for chunk in self.provider.stream(
                     [Message("system", FINISHED_CHECK_PROMPT), Message("user", text)], images=[], max_tokens=5
                 ):
