@@ -289,14 +289,20 @@ def test_denied_element_text_never_reaches_the_client():
     asyncio.run(run())
 
 
-def test_tables_only_from_a_target_app_client():
+def test_whole_screen_clients_may_send_the_front_apps_table():
+    """No target app (whole screen): the app sends the table of the app in
+    front, so the planner can act on named elements there too."""
+
     async def run():
         async with client(target=None) as (ws, s):
-            await send(ws, "ax.elements", **payload(FIELD))
-            err = await until(ws, "error")
-            assert s.elements.latest is None and err
             with pytest.raises(ValueError):
-                await s.call("act", lines=["press #1"])  # no table: rejected, nothing sent
+                await s.call("act", lines=["press #1"])  # no table yet: rejected, nothing sent
+            await send(ws, "ax.elements", **payload(FIELD))
+            for _ in range(50):
+                if s.elements.latest is not None:
+                    break
+                await asyncio.sleep(0.02)
+            assert s.elements.latest is not None
 
     asyncio.run(run())
 

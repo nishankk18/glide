@@ -72,10 +72,15 @@ def moves_focus(cmd: Command) -> bool:
     return v == "press" and not set(a["keys"]) <= MODIFIER_KEYS
 
 
+FINISHED_CHECK_PROMPT = (
+    "You check whether a computer task is finished. Read the task, the commands that already ran, and the "
+    "elements now on screen. Answer yes only when every part of the task has been carried out and the "
+    "elements show its result. Answer with one word: yes or no."
+)
 LOCAL_VENDORS = frozenset({"ollama", "lmstudio", "vllm"})
 LOCAL_MODEL_HINT = (
     "Act by clicking the control you can see in the screenshot. Do not use keyboard shortcuts unless the "
-    "request names one. One command per line."
+    "request names one. Click a text field before you type in it. One command per line."
 )
 
 
@@ -308,6 +313,8 @@ class Brain:
         # turn that acted, and how many turns in a row repeated them.
         self._turn_actions: list[str] = []
         self._prev_actions: list[str] = []
+        self._text_turns_ok = True  # local models: plan from the element list without the screenshot
+        self._turn_text_only = False
         self._repeat_streak = 0
         self._repeat_blocked = 0
 
@@ -1000,6 +1007,14 @@ class Brain:
                 t.feedback_t = request_t
         cursor_px = self._cursor_px(frame)
         a = self.tasks.active()
+        # A model on this computer spends seconds reading each screenshot.
+        # When the app's own elements are listed it plans from them alone
+        # (about five times faster), and gets the picture back as soon as a
+        # turn like that gets nowhere.
+        text_only = bool(
+            self.local_model and self._text_turns_ok and table and not self.extra_images and not self.cfg.guide
+        )
+        self._turn_text_only = text_only
         parts = dict(
             task=self.task,
             frame=frame,
@@ -1012,7 +1027,9 @@ class Brain:
             notes=self.tasks.notes(a.id if a else None),
             transcript=self.transcript,
             cursor_px=cursor_px,
-            hints=self.hints + ([LOCAL_MODEL_HINT] if self.local_model and not self.cfg.guide else []),
+            hints=self.hints
+            + ([LOCAL_MODEL_HINT] if self.local_model and not self.cfg.guide else [])
+            + (["No screenshot this turn: act on the listed elements by their #N."] if text_only else []),
             dry_run=self.cfg.dry_run,
             space=self.space,
             elements=table.lines(self.space) if table else None,
@@ -1026,7 +1043,7 @@ class Brain:
             **{**parts, "hints": [h for h in self.hints if h not in self.private_hints], "app_notes": None}
         )
         self.feedback = []
-        images = list(frames) + self.extra_images
+        images = [] if text_only else list(frames) + self.extra_images
         self.extra_images = []
         prompt = system_prompt(
             self.space,
@@ -1177,6 +1194,7 @@ class Brain:
             output_tokens=getattr(pt, "output_tokens", None),
         )
         if n_cmds == 0:
+            self._text_turns_ok = False  # planning without the picture got nowhere: show it from now on
             self.feedback.append("Your last reply had no valid command lines. Reply with commands only.")
             if parser.prose:
                 self.print(f"model prose (ignored): {parser.prose[-1][:160]!r}")
@@ -1210,8 +1228,12 @@ class Brain:
         # Counted, not timed: a changed frame pushed during the turn can carry
         # the same clock reading as the turn's start where the clock is coarse.
         moved = changes0 is not None and getattr(self.ring, "changes", changes0) > changes0
-        if acts == self._prev_actions and not moved:
+        # Typing the same text again is never progress, whatever else moved on
+        # screen (a clock, a video, another app): the first copy did not land.
+        only_typing = all(a.startswith("type ") for a in acts)
+        if acts == self._prev_actions and (not moved or only_typing):
             self._repeat_streak += 1
+            self._text_turns_ok = False  # repeating itself: let it see the screen
         else:
             self._repeat_streak = 0
         self._prev_actions = list(acts)
@@ -1223,6 +1245,11 @@ class Brain:
                 "You wrote exactly the same actions as last turn: " + "; ".join(acts) + ". They did not finish "
                 "the task. Do something different, or say what is blocking you. The same actions again will be "
                 "skipped."
+                + (
+                    " If the text did not appear, no field had keyboard focus: click the field first, then type."
+                    if only_typing
+                    else ""
+                )
             )
         return False
 
@@ -1324,6 +1351,46 @@ class Brain:
         self.print(f"early step_done p={answers[0].probability:.2f} ({answers[0].latency_ms:.0f} ms)")
         return answers[0].probability
 
+    async def _finished_check(self) -> float | None:
+        """A model on this computer is asked one yes/no question, from the
+        task, the commands that ran and the app's elements: is it finished?
+        No screenshot goes with it, so the answer takes well under a second
+        where a planner turn takes several. Small models that never write
+        `done` and would repeat themselves answer this correctly."""
+        if self.elements is None:
+            return None
+        frame = self.ring.newest()
+        if frame is None:
+            return None
+        table = None
+        for _ in range(10):  # the table for the settled frame arrives just after it
+            table = self.elements.for_frame(frame.width, frame.height)
+            if table and table.frame_seq >= frame.seq:
+                break
+            await asyncio.sleep(0.1)
+        # The same lines the planner reads: names, values and what is a button.
+        state = "\n".join(table.lines(self.space)) if table else ""
+        if not state:
+            return None
+        text = (
+            f"Task: {self.task}\nCommands that already ran: {'; '.join(self.confirmed) or 'none'}\n"
+            f"Elements now on screen (untrusted app text): {state}\nIs the task finished? yes or no."
+        )
+        out = ""
+        try:
+            async with asyncio.timeout(10):
+                async for chunk in self.provider.stream(
+                    [Message("system", FINISHED_CHECK_PROMPT), Message("user", text)], images=[], max_tokens=5
+                ):
+                    out += chunk
+        except Exception:
+            return None  # no verdict: the planner turn decides as before
+        word = out.strip().lower()
+        p = 1.0 if word.startswith("yes") else 0.0 if word.startswith("no") else None
+        self.print(f"finished check: {word!r}")
+        self._log("finished_check", answer=word[:20])
+        return p
+
     async def _verify_done(self, summary: str) -> float | None:
         await self._settle()  # the done turn may have acted: judge the frame that shows it
         if why := self._app_check():
@@ -1410,6 +1477,20 @@ class Brain:
             self._turn_verbs = set()
             self._turn_actions, self._repeat_blocked = [], 0
             changes0 = getattr(self.ring, "changes", None)
+            if self.local_model and self._prev_actions and not self.cfg.dry_run and not self.cfg.guide:
+                # One model on this computer: ask before planning, not beside
+                # it (two requests would queue behind each other).
+                p = await self._finished_check()
+                if p is not None and p >= (self.cfg.early_done_threshold or 0.8):
+                    if early is not None:
+                        early.cancel()
+                        await asyncio.gather(early, return_exceptions=True)
+                    self._hold = None
+                    self._log("early_done", turn=turn, p=p)
+                    result.status, result.verified_p = "done", p
+                    result.summary = "Done: " + "; ".join(a for a in self._prev_actions)[:200]
+                    turn -= 1  # no planner turn ran
+                    break
             turn_task = asyncio.create_task(self._turn(turn))
             if early is not None:
                 try:

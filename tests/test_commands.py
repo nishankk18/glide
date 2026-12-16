@@ -114,3 +114,11 @@ def test_line_parser_forgives_copied_grammar_but_never_touches_quoted_text():
         ("click", 100, 455),
         ("click", 105, 373),
     ]
+
+
+def test_click_on_an_element_with_a_stray_left_is_a_press():
+    from glide.commands import tidy_line
+
+    assert tidy_line("click #4 [left]") == "click #4"
+    assert tidy_line("press #2 left") == "press #2"
+    assert tidy_line("click 10 20 left") == "click 10 20 left"

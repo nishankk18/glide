@@ -3,6 +3,8 @@ server that speaks /v1/chat/completions. OpenRouter subclasses this."""
 
 from __future__ import annotations
 
+import httpx
+
 from typing import AsyncIterator, Sequence
 from urllib.parse import urlsplit
 
@@ -85,26 +87,36 @@ class OpenAICompatibleProvider:
         if not self.base_url:
             raise ProviderError(f"no base URL for {self.vendor}")
         self.timing = StreamTiming()
-        async for ev in sse_json(
-            f"{self.base_url}/chat/completions",
-            headers=self.headers(),
-            payload=self.payload(messages, images, max_tokens),
-            timing=self.timing,
-            base_url=self.base_url,
-        ):
-            if "error" in ev:
-                err = ev["error"]
-                msg = err.get("message", "") if isinstance(err, dict) else str(err)
-                raise ProviderError(f"{self.vendor} error: {redact(msg)[:200]}")
-            for choice in ev.get("choices") or []:
-                text = (choice.get("delta") or {}).get("content")
-                if text:
-                    self.timing.mark_token()
-                    yield text
-            usage = ev.get("usage")
-            if usage:
-                self.timing.input_tokens = usage.get("prompt_tokens")
-                self.timing.output_tokens = usage.get("completion_tokens")
+        try:
+            async for ev in sse_json(
+                f"{self.base_url}/chat/completions",
+                headers=self.headers(),
+                payload=self.payload(messages, images, max_tokens),
+                timing=self.timing,
+                base_url=self.base_url,
+            ):
+                if "error" in ev:
+                    err = ev["error"]
+                    msg = err.get("message", "") if isinstance(err, dict) else str(err)
+                    raise ProviderError(f"{self.vendor} error: {redact(msg)[:200]}")
+                for choice in ev.get("choices") or []:
+                    text = (choice.get("delta") or {}).get("content")
+                    if text:
+                        self.timing.mark_token()
+                        yield text
+                usage = ev.get("usage")
+                if usage:
+                    self.timing.input_tokens = usage.get("prompt_tokens")
+                    self.timing.output_tokens = usage.get("completion_tokens")
+        except httpx.ConnectError as exc:
+            # A model server on this computer that is not running: say that, not "ConnectError".
+            if self.vendor == "ollama":
+                raise ProviderError(
+                    f"Ollama is not running at {self.base_url}. Open the Ollama app or run `ollama serve`, then try again."
+                ) from exc
+            raise ProviderError(
+                f"nothing answers at {self.base_url} ({self.vendor}). Start that server, then try again."
+            ) from exc
         self.timing.mark_done()
 
 

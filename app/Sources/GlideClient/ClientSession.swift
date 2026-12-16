@@ -526,7 +526,14 @@ public final class ClientSession {
     /// of the process instance the capture is bound to). One read at a time;
     /// the newest frame waiting goes next.
     func refreshElements(seq: UInt32, mapping: Mapping) {
-        guard config.targetApp != nil, !stopped else { return }
+        guard !stopped else { return }
+        // No target app (whole screen): the app in front, the one being acted
+        // on. Naming its buttons and fields lets a model write `type #3 "Jev"`
+        // instead of guessing pixels and forgetting to click the field first.
+        let front: NSRunningApplication? = config.targetApp == nil ? Apps.frontmost : nil
+        if config.targetApp == nil {
+            guard let f = front, f.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
+        }
         let bound = capturer?.bound
         if config.isPrivate && bound == nil { return }
         if readingElements {
@@ -537,7 +544,7 @@ public final class ClientSession {
         let target = config.targetApp
         axWork.async { [weak self] in
             let t0 = Date()
-            let app = AXSearch.app(target: target, bound: bound)
+            let app = front ?? AXSearch.app(target: target, bound: bound)
             let (entries, truncated) = ElementReader.table(of: app, mapping: mapping)
             let ms = Date().timeIntervalSince(t0) * 1000
             DispatchQueue.main.async {

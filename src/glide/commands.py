@@ -615,6 +615,7 @@ def grid_to_frame(cmd: Command, width: int, height: int) -> Parsed:
     return out
 
 
+_ELEMENT_LEFT = re.compile(r"^(\s*(?:click|press)\s+#\d+)\s+left\s*$")
 _BRACKETED = re.compile(r"\[(left|right|middle|x\d+)\]")
 _CLICK_THEN_SAME_MOVE = re.compile(
     r"^((?:click|double)\s+(\d+)\s+(\d+)(?:\s+(?:left|right|middle))?(?:\s+x\d+)?)\s+move\s+\2\s+\3\s*$"
@@ -630,6 +631,7 @@ def tidy_line(line: str) -> str:
     if '"' in line or "'" in line:
         return line
     line = _BRACKETED.sub(r"\1", line)
+    line = _ELEMENT_LEFT.sub(r"\1", line)  # `click #4 left` is press #4: an element takes no button
     m = _CLICK_THEN_SAME_MOVE.match(line.strip())
     return m.group(1) if m else line
 
