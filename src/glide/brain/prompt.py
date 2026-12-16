@@ -277,6 +277,21 @@ def system_prompt(
     return prompt + el + (POINT_PROMPT if pointer else "") + seen + _language_hint(language)
 
 
+# Context lines that change from one turn to the next (see `stable_first`).
+_MOVING = (
+    "Screenshot:",
+    "Cursor at:",
+    "Elements (",
+    "#",
+    "Tasks:",
+    "Held modifiers:",
+    "Confirmed commands:",
+    "Feedback:",
+    "Client state",
+    "Turn ",
+)
+
+
 def build_context(
     *,
     task: str,
@@ -297,6 +312,7 @@ def build_context(
     elements_truncated: bool = False,
     guide: bool = False,
     app_notes: tuple[str, list[str]] | None = None,
+    stable_first: bool = False,
 ) -> str:
     d = frame.display
     grid = space == "norm1000"
@@ -353,4 +369,10 @@ def build_context(
             'continue with the next steps of the task, and write done "summary" once all steps are emitted.'
         )
     lines.append(f"Turn {turn} of {max_turns}. Reply with command lines only.")
+    if stable_first:
+        # A model on this computer keeps what it has already read and pays
+        # only for text after the first change. The lines that stay the same
+        # for the whole task go first, so a later turn re-reads only what moved.
+        moving = [line for line in lines if line.startswith(_MOVING)]
+        lines = [line for line in lines if not line.startswith(_MOVING)] + moving
     return "\n".join(lines)

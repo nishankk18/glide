@@ -403,7 +403,11 @@ def ollama_cfg(server, tmp_path, think_toml: str = "") -> Config:
 def test_ollama_turns_thinking_off_by_default(offline, server, tmp_path):
     p = get_provider("ollama:qwen3-vl:8b", ollama_cfg(server, tmp_path))
     assert collect(p, images=[FRAME]) == "click 1 2\n"
-    body = server.requests[0]["body"]
+    # Ollama's own API is tried first (thinking off, a small batch); this
+    # test server does not speak it, so the compatible request follows.
+    native = server.requests[0]["body"]
+    assert native["think"] is False and native["options"]["num_batch"] == 64 and "images" in native["messages"][-1]
+    body = server.requests[-1]["body"]
     # /v1 shape (reasoning_effort) and native shape (think) both say off.
     assert body["reasoning_effort"] == "none" and body["think"] is False
     assert "authorization" not in {k.lower() for k in server.requests[0]["headers"]}

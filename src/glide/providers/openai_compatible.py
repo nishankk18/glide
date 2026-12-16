@@ -3,6 +3,9 @@ server that speaks /v1/chat/completions. OpenRouter subclasses this."""
 
 from __future__ import annotations
 
+import base64
+import json
+
 import httpx
 
 from typing import AsyncIterator, Sequence
@@ -11,7 +14,7 @@ from urllib.parse import urlsplit
 from ..commands import model_space
 from ..config import _is_loopback
 from ..redact import redact
-from ._http import sse_json
+from ._http import client, sse_json
 from .base import Frame, Message, ProviderError, StreamTiming, ToolSpec
 
 OLLAMA_PORT = 11434
@@ -42,6 +45,13 @@ def build_payload(model: str, messages: list[Message], images: Sequence[Frame], 
     }
 
 
+OLLAMA_NUM_BATCH = 64
+
+
+class _NoNativeAPI(Exception):
+    """The server at an ollama: address has no /api/chat."""
+
+
 class OpenAICompatibleProvider:
     supports_images = True
     supports_audio_in = False
@@ -55,6 +65,7 @@ class OpenAICompatibleProvider:
         # Ollama thinking models spend seconds thinking before the first
         # command line; off unless config keeps it on (is_ollama, create).
         self.think_off = think_off
+        self.native = True  # Ollama: use its own API until an address turns out not to have it
         self.model = model
         self.name = f"{self.vendor}:{model}"
         self._key = api_key
@@ -63,6 +74,59 @@ class OpenAICompatibleProvider:
         # One endpoint, many vendors' models: Gemini models (e.g. OpenRouter's
         # google/gemini-*) point on a 0-1000 grid, the rest in pixels.
         self.coordinate_space = model_space(model)
+
+    async def _ollama_native(self, messages: list[Message], images: Sequence[Frame], max_tokens: int):
+        """Ollama's own /api/chat. The compatible endpoint cannot set
+        `num_batch`, and with its default of 512 every request re-reads the
+        last few hundred tokens of the cached prompt: about 4 s on a 27B
+        model before the first word, whatever changed. With a small batch
+        that falls to about half a second."""
+        url = self.base_url.removesuffix("/v1") + "/api/chat"
+        msgs: list[dict] = [{"role": m.role, "content": m.content} for m in messages]
+        if images:
+            if not msgs or msgs[-1]["role"] != "user":
+                msgs.append({"role": "user", "content": ""})
+            msgs[-1]["images"] = [base64.b64encode(f.jpeg).decode("ascii") for f in images]
+        body: dict = {
+            "model": self.model,
+            "messages": msgs,
+            "stream": True,
+            "options": {"num_predict": max_tokens, "temperature": 0.2, "num_batch": OLLAMA_NUM_BATCH},
+        }
+        if self.think_off:
+            body["think"] = False
+        async with client(self.base_url).stream("POST", url, headers=self.headers(), json=body) as resp:
+            self.timing.mark_headers()
+            if resp.status_code in (404, 405):
+                await resp.aread()
+                raise _NoNativeAPI
+            if resp.status_code >= 400:
+                detail = (await resp.aread()).decode("utf-8", "replace")
+                try:
+                    detail = str(json.loads(detail).get("error", detail))
+                except (ValueError, AttributeError):
+                    pass
+                raise ProviderError(f"ollama error: {redact(detail)[:200]}")
+            answered = False
+            async for line in resp.aiter_lines():
+                if not line.strip():
+                    continue
+                try:
+                    ev = json.loads(line)
+                except ValueError:
+                    continue
+                answered = True
+                if ev.get("error"):
+                    raise ProviderError(f"ollama error: {redact(str(ev['error']))[:200]}")
+                text = (ev.get("message") or {}).get("content")
+                if text:
+                    self.timing.mark_token()
+                    yield text
+                if ev.get("done"):
+                    self.timing.input_tokens = ev.get("prompt_eval_count")
+                    self.timing.output_tokens = ev.get("eval_count")
+            if not answered:
+                raise _NoNativeAPI  # some other server at this address: it did not speak Ollama's format
 
     def headers(self) -> dict[str, str]:
         h = {"content-type": "application/json"}
@@ -87,6 +151,19 @@ class OpenAICompatibleProvider:
         if not self.base_url:
             raise ProviderError(f"no base URL for {self.vendor}")
         self.timing = StreamTiming()
+        if self.vendor == "ollama" and self.native:
+            try:
+                async for text in self._ollama_native(messages, images, max_tokens):
+                    yield text
+                self.timing.mark_done()
+                return
+            except _NoNativeAPI:
+                self.native = False  # not Ollama's own API at this address: the compatible one below
+            except httpx.ConnectError as exc:
+                raise ProviderError(
+                    f"Ollama is not running at {self.base_url}. Open the Ollama app or run `ollama serve`, "
+                    "then try again."
+                ) from exc
         try:
             async for ev in sse_json(
                 f"{self.base_url}/chat/completions",

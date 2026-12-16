@@ -1031,6 +1031,7 @@ class Brain:
             + ([LOCAL_MODEL_HINT] if self.local_model and not self.cfg.guide else [])
             + (["No screenshot this turn: act on the listed elements by their #N."] if text_only else []),
             dry_run=self.cfg.dry_run,
+            stable_first=self.local_model,
             space=self.space,
             elements=table.lines(self.space, brief=text_only) if table else None,
             elements_truncated=bool(table and table.truncated),
