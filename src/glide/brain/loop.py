@@ -316,6 +316,7 @@ class Brain:
         # turn that acted, and how many turns in a row repeated them.
         self._turn_actions: list[str] = []
         self._prev_actions: list[str] = []
+        self._acted_on: dict[int, str] = {}  # element number -> its name when a command last used it
         self._text_turns_ok = True  # local models: plan from the element list without the screenshot
         self._turn_text_only = False
         self._repeat_streak = 0
@@ -729,6 +730,29 @@ class Brain:
             return
         if "draw_checked" not in timing.extra and self.refuses_draw(cmd, timing, assessment):
             return
+        if (el := command_element(cmd)) is not None and cmd.verb in MUTATING:
+            # The same #N written again after the screen changed can be another
+            # element altogether (a link's number later belonged to a toolbar
+            # button). Refuse it once and say what #N is now.
+            n, name = cmd.args.get("el"), element_name(el)
+            before = self._acted_on.get(n)
+            if before is not None and before != name:
+                del self._acted_on[n]
+                self._not_run(cmd)
+                if assessment is not None:
+                    assessment.cancel()
+                timing.dispatched_t = self.clock.now()
+                timing.extra["verdict"] = "deny"
+                timing.extra["error"] = "element_renumbered"  # recoverable: nothing was sent (server/dispatch.py)
+                self.confirmed.append(f"{cmd.as_written} (skipped: #{n} is a different element now)")
+                self.feedback.append(
+                    f"{cmd.as_written} did not run: #{n} is now {element_role(el)} {quote(name[:60])}, not "
+                    f"{quote(before[:60])} which you acted on before. Read the element list again."
+                )
+                self.print(f"  SKIPPED {cmd.raw}: #{n} changed")
+                self._finish_timing(timing)
+                return
+            self._acted_on[n] = name
         if cmd.verb in MUTATING and self._repeats(cmd):
             self._not_run(cmd)
             if assessment is not None:
@@ -1045,11 +1069,13 @@ class Brain:
             # page's hundred elements cost ten seconds, so it gets the first
             # fifty (the app lists what can be acted on first).
             elements=(
-                table.lines(self.space, limit=LOCAL_ELEMENTS, brief=True) if text_only else table.lines(self.space)
+                table.lines(self.space, limit=LOCAL_ELEMENTS, brief=text_only)
+                if self.local_model
+                else table.lines(self.space)
             )
             if table
             else None,
-            elements_truncated=bool(table and (table.truncated or (text_only and len(table) > LOCAL_ELEMENTS))),
+            elements_truncated=bool(table and (table.truncated or (self.local_model and len(table) > LOCAL_ELEMENTS))),
             guide=self.cfg.guide,
             app_notes=self.app_notes.for_app(self.notes_app()) if self.app_notes else None,
         )

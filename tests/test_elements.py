@@ -421,3 +421,34 @@ def test_brief_lines_drop_points_and_repeated_static_text():
     assert all("@" in line for line in full) and not any("@" in line for line in brief)
     assert len(brief) == len(full) - 1  # the static text that only repeats the button's name is gone
     assert brief[0].startswith("#2 ") and brief[1].startswith("#4 ")  # ids unchanged: #N means the same element
+
+
+def test_a_repeated_element_number_that_now_names_something_else_is_refused_once(monkeypatch):
+    """`press #2` after the table changed: #2 is another element now. The
+    line is not sent to the client, and the planner is told what #2 is."""
+    planner = FakeProvider(script=["press #2\n", "press #2\n", 'done "ok"\n'])
+    monkeypatch.setattr("glide.server.session.get_provider", lambda *_: planner)
+    other = dict(n=2, role="AXButton", title="Update browser", id="update", x=90, y=10, w=30, h=16)
+
+    async def run():
+        async with client(decider="fake") as (ws, s):
+            await send(ws, "ax.elements", **payload(FIELD, SEARCH, RESULT))
+            await asyncio.sleep(0.05)
+            await send(ws, "input.text.append", text="press search")
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"] == "press #2"
+            # The screen changes before the result: #2 is a different button from now on.
+            await ws.send(frame(18, "red"))
+            await send(ws, "ax.elements", **payload(FIELD, other, RESULT, table="t2", seq=18))
+            await send(ws, "computer.command.results", results=[dict(cmd_id=c["cmd_id"], at=1, ok=True)])
+            sent = None
+            async with asyncio.timeout(10):
+                while sent is None:
+                    ev = json.loads(await ws.recv())
+                    if ev.get("type") == "computer.commands":
+                        sent = ev["data"]["cmds"][0]["line"]
+            assert sent == 'done "ok"'  # the second `press #2` never reached the client
+            told = planner.calls[-1]["messages"][1].content
+            assert "#2 is now button" in told and "Update browser" in told
+
+    asyncio.run(asyncio.wait_for(run(), 30))
