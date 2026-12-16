@@ -90,7 +90,7 @@ def _clean(text: str) -> str:
     s = text.strip().replace("’", "'")
     s = _POLITE.sub("", s)
     s = re.sub(r",?\s+please[.!]*$", "", s, flags=re.I)
-    return s.rstrip(" .!").strip()
+    return s.rstrip(" .!?").strip()  # speech-to-text hears a rising "zoom in" as "Zoom in?"
 
 
 def _quoted(s: str) -> str | None:

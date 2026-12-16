@@ -51,7 +51,7 @@
 
 ## 🤔 Why Glide
 
-| 0 | 0 | 4 | 10+ | 2,160 |
+| 0 | 0 | 4 | 10+ | 2,162 |
 | :---: | :---: | :---: | :---: | :---: |
 | telemetry | vendor SDKs | input modes | model providers | automated tests passing |
 
@@ -213,11 +213,11 @@ New in this release:
 | **Web forms** | A page's own fields and buttons are listed ahead of the browser's tabs and toolbar, and `type #N` writes into that exact field (it used to write into whichever field had focus). A page's buttons, links and fields that are scrolled out of view are listed too, so they are pressed by name with no scrolling. Checked on test pages in Chrome: a link, two fields and Save, a checkbox, and a link far below the fold, each in 14 to 25 s with a local model. |
 | **Guards for weak models** | A repeated `#N` that now names a different element is refused, and a pixel click from a turn that had no screenshot never runs. |
 | **Browsers and Electron apps by name** | Glide asks Chrome-family browsers and Electron apps to expose their page elements, so links, buttons and the address bar are listed like a native app's. |
-| **Voice with no key** | When no key covers speech-to-text, a speech model already downloaded to your Mac is used automatically. |
+| **Voice with no key** | When no key covers speech-to-text, a speech model already downloaded to your Mac is used automatically. Spoken instant commands run in well under a second after the first, and a command heard with a question mark ("Zoom in?") still runs. |
 | **A glider for a cursor** | The companion is a paper glider whose nose is the pointer tip, in the overlay, the menu bar and the app icon. |
 | **Its own look** | Ink on paper with a dot-grid stage and a glide path. Teal is kept for the companion and what it is doing right now; buttons, switches and finished steps are ink. Settings follows your Mac's accent colour. Contrast tests pass in light and dark. |
 | **A tutorial** | [docs/TUTORIAL.md](docs/TUTORIAL.md): install, first run, modes, voice, safety and troubleshooting. |
-| **Tests for all of it** | 1,789 Python and 371 Swift tests, all passing. |
+| **Tests for all of it** | 1,790 Python and 372 Swift tests, all passing. |
 
 ## How it works
 

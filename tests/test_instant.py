@@ -465,3 +465,11 @@ def test_click_kind_survives_tab_and_nbsp():
     for sep in (" ", "\t", " ", "-"):
         assert plan(match(f"right{sep}click"), 100, 100, (50, 50)) == ["click 50 50 right"]
         assert plan(match(f"double{sep}click"), 100, 100, (50, 50)) == ["double 50 50"]
+
+
+def test_a_question_mark_from_speech_to_text_does_not_hide_an_instant_command():
+    from glide.instant import match
+
+    assert match("Zoom in?").keys == ("cmd", "=")
+    assert match("Scroll down?").kind == "scroll"
+    assert match("Can you make this bigger?") is None  # a real question still goes to the model
