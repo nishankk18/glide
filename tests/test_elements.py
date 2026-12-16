@@ -410,3 +410,14 @@ def test_client_clock_mapping_needs_both_clocks():
     assert client_to_session(None, f) is None
     assert client_to_session(4.5, None) is None
     assert client_to_session(4.5, Frame(b"", 1, 1, 10.0)) is None
+
+
+def test_brief_lines_drop_points_and_repeated_static_text():
+    from glide.elements import parse_table
+
+    echo = dict(n=3, role="AXStaticText", value="Search", x=90, y=30, w=30, h=14)  # repeats the button's name
+    t = parse_table(payload(SEARCH, echo, RESULT))
+    full, brief = t.lines(), t.lines(brief=True)
+    assert all("@" in line for line in full) and not any("@" in line for line in brief)
+    assert len(brief) == len(full) - 1  # the static text that only repeats the button's name is gone
+    assert brief[0].startswith("#2 ") and brief[1].startswith("#4 ")  # ids unchanged: #N means the same element

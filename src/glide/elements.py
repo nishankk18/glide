@@ -88,27 +88,39 @@ class ElementTable:
     def fits(self, width: int, height: int) -> bool:
         return (self.width, self.height) == (width, height)
 
-    def lines(self, space: str = "pixels", limit: int = MAX_ELEMENTS) -> list[str]:
+    def lines(self, space: str = "pixels", limit: int = MAX_ELEMENTS, brief: bool = False) -> list[str]:
         """Compact prompt lines: `#2 button "Search" @734,144`.
 
         The point is the element's centre in the coordinate space the model
         writes (pixels or the 0-1000 grid), so it can match ids to the image.
+
+        `brief`: for a turn with no image (a model on this computer reads
+        slowly, and every line costs time): no centre points, shorter values,
+        and no static text that only repeats the name of a control above it.
         """
         out = []
+        named: set[str] = set()
         for n, el in list(self.elements.items())[:limit]:
+            if brief:
+                role, text = element_role(el), element_name(el) or el.get("value") or ""
+                if role == "statictext" and text in named:
+                    continue
+                if role != "statictext" and text:
+                    named.add(text)
             cx, cy = el["x"] + el["w"] // 2, el["y"] + el["h"] // 2
             if space == "norm1000":
                 cx, cy = round(cx * 1000 / max(1, self.width)), round(cy * 1000 / max(1, self.height))
             name = element_name(el)
             line = f"#{n} {element_role(el)}"
+            chars = min(PROMPT_VALUE_CHARS, 48) if brief else PROMPT_VALUE_CHARS
             if name:
-                line += " " + quote(name[:PROMPT_VALUE_CHARS])
+                line += " " + quote(name[:chars])
             value = el.get("value")
             if value and value != name:
-                line += " = " + quote(value[:PROMPT_VALUE_CHARS])
+                line += " = " + quote(value[:chars])
             if el.get("enabled") is False:
                 line += " (disabled)"
-            out.append(f"{line} @{cx},{cy}")
+            out.append(line if brief else f"{line} @{cx},{cy}")
         return out
 
     def state_text(self, limit: int = 40) -> str:

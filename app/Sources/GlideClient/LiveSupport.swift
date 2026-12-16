@@ -45,6 +45,7 @@ public enum AXSearch {
     static func collect(of a: NSRunningApplication?, mapping: Mapping?, limit: Int, maxNodes: Int) -> (String?, [(AXNode, AXElementInfo)]) {
         guard let a, let m = mapping else { return (nil, []) }
         let root = AXNode.application(pid: a.processIdentifier)
+        WebAccessibility.enable(root, app: a)
         var out: [(AXNode, AXElementInfo)] = []
         // Each node with the nearest named ancestor and the dialog text it
         // inherits (ElementContext), for the brain's safety gate.
@@ -183,5 +184,33 @@ public final class VoicePlayer {
         node.stop()
         engine.stop()
         started = false
+    }
+}
+
+
+/// Browsers and Electron apps keep the accessibility tree of their web
+/// content switched off until an assistive app asks for it, so their pages
+/// showed up as one empty window: no buttons, links or fields to name. Asking
+/// once per process turns it on; the tree fills in over the next moments.
+enum WebAccessibility {
+    private static let lock = NSLock()
+    nonisolated(unsafe) private static var asked: Set<pid_t> = []
+    /// Chromium-family browsers read this attribute. It is not set on other
+    /// apps: some change how their windows animate while it is on.
+    static let chromium: Set<String> = [
+        "com.google.Chrome", "com.google.Chrome.canary", "com.brave.Browser", "com.microsoft.edgemac",
+        "company.thebrowser.Browser", "com.vivaldi.Vivaldi", "com.operasoftware.Opera", "org.chromium.Chromium",
+    ]
+
+    static func enable(_ root: AXNode, app: NSRunningApplication) {
+        let pid = app.processIdentifier
+        lock.lock()
+        let first = asked.insert(pid).inserted
+        lock.unlock()
+        guard first else { return }
+        _ = root.set("AXManualAccessibility", kCFBooleanTrue)  // Electron apps
+        if let id = app.bundleIdentifier, chromium.contains(id) {
+            _ = root.set("AXEnhancedUserInterface", kCFBooleanTrue)
+        }
     }
 }

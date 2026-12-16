@@ -1032,7 +1032,7 @@ class Brain:
             + (["No screenshot this turn: act on the listed elements by their #N."] if text_only else []),
             dry_run=self.cfg.dry_run,
             space=self.space,
-            elements=table.lines(self.space) if table else None,
+            elements=table.lines(self.space, brief=text_only) if table else None,
             elements_truncated=bool(table and table.truncated),
             guide=self.cfg.guide,
             app_notes=self.app_notes.for_app(self.notes_app()) if self.app_notes else None,
@@ -1369,7 +1369,7 @@ class Brain:
                 break
             await asyncio.sleep(0.1)
         # The same lines the planner reads: names, values and what is a button.
-        state = "\n".join(table.lines(self.space)) if table else ""
+        state = "\n".join(table.lines(self.space, brief=True)) if table else ""
         if not state:
             return None
         text = (
