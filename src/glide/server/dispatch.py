@@ -262,6 +262,8 @@ RECOVERY_HINTS = {
     "task inside the shared app, or tell the user with say what you need them to share.",
     "element_disabled": "that element is disabled right now. Look at the screenshot for what must happen first.",
     "off_target_element": "that element is not in the app you are working in. Use the elements listed this turn.",
+    "no_picture": "you had no screenshot this turn, so a screen position would be a guess. Act on a listed element "
+    "by its #N; the next turn includes the screenshot.",
     "element_renumbered": "that number belongs to another element now. Read the element list again and use the "
     "number shown there.",
 }

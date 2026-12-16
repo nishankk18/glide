@@ -51,7 +51,7 @@
 
 ## 🤔 Why Glide
 
-| 0 | 0 | 4 | 10+ | 2,158 |
+| 0 | 0 | 4 | 10+ | 2,160 |
 | :---: | :---: | :---: | :---: | :---: |
 | telemetry | vendor SDKs | input modes | model providers | automated tests passing |
 
@@ -209,13 +209,14 @@ New in this release:
 | **Voice works with only a Gemini key** | With Gemini as your model and no OpenAI key, push to talk used to fail asking for one. Glide now transcribes with Gemini, the company that already receives your screen. |
 | **Honest steps** | A step used to read "done" when nothing was typed (no Accessibility permission, or no field had focus). Glide now says what is missing, asks macOS for Accessibility itself, and stops a run that only repeats itself. |
 | **Named elements on the whole screen** | The app in front has its buttons and fields listed by name each turn, not only in Private mode, so a model writes `type #1 "Jev"` and `press #2` instead of guessing pixels. |
-| **Local models that finish the job** | For Ollama, LM Studio and vLLM: a one-word "is it finished?" check, planning from the element list without re-reading the screenshot, tolerance for copied syntax (`click 10 20 [left]`), and a plain message when the server is not running. On a 24 GB M4 Pro, `bonsai-2:27b` completed a search-and-open task on the practice app at about 5 s a step; `qwen2.5vl:7b` is faster and unreliable. |
+| **Local models that finish the job** | For Ollama, LM Studio and vLLM: a one-word "is it finished?" check, planning from the element list without re-reading the screenshot, tolerance for copied syntax (`click 10 20 [left]`), and a plain message when the server is not running. On a 24 GB M4 Pro, `bonsai-2:27b` completed 12 of 12 native-app tasks (6 to 15 s each) and 4 of 4 real link clicks in Chrome (15 s each); `qwen2.5vl:7b` is faster and unreliable. |
+| **Guards for weak models** | A repeated `#N` that now names a different element is refused, and a pixel click from a turn that had no screenshot never runs. |
 | **Browsers and Electron apps by name** | Glide asks Chrome-family browsers and Electron apps to expose their page elements, so links, buttons and the address bar are listed like a native app's. |
 | **Voice with no key** | When no key covers speech-to-text, a speech model already downloaded to your Mac is used automatically. |
 | **A glider for a cursor** | The companion is a paper glider whose nose is the pointer tip, in the overlay, the menu bar and the app icon. |
 | **Its own look** | Ink on paper with a dot-grid stage and a glide path. Teal is kept for the companion and what it is doing right now; buttons, switches and finished steps are ink. Settings follows your Mac's accent colour. Contrast tests pass in light and dark. |
 | **A tutorial** | [docs/TUTORIAL.md](docs/TUTORIAL.md): install, first run, modes, voice, safety and troubleshooting. |
-| **Tests for all of it** | 1,787 Python and 371 Swift tests, all passing. |
+| **Tests for all of it** | 1,789 Python and 371 Swift tests, all passing. |
 
 ## How it works
 

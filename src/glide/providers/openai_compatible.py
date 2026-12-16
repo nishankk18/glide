@@ -74,6 +74,11 @@ class OpenAICompatibleProvider:
         p = build_payload(self.model, messages, images, max_tokens)
         if self.think_off:
             p.update(OLLAMA_THINK_OFF)
+        if self.vendor in ("ollama", "lmstudio", "vllm"):
+            # A model on this computer: the same screen should get the same
+            # plan. With some randomness a 27B model now and then wrote blind
+            # pixel clicks where it otherwise named the element.
+            p["temperature"] = 0
         return p
 
     async def stream(

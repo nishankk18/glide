@@ -105,7 +105,7 @@ ollama pull bonsai-2:27b
 
 Then in **Settings > Models** choose **Local** and enter `bonsai-2:27b` as the model. For voice, open **Settings > Voice**, download **Parakeet** and select it.
 
-What to expect: a short task in a native app (type into a field and press a button, a sum in Calculator) takes about 8 to 20 seconds, at roughly 5 seconds a step. Smaller models answer faster and get more wrong: `qwen2.5vl:7b` skipped steps in the same tests. For speed close to a hosted product, use a hosted model.
+What to expect: a short task in a native app (type into a field and press a button, a sum in Calculator) takes about 6 to 15 seconds, and clicking a link on a web page in Chrome about 15 seconds. Smaller models answer faster and get more wrong: `qwen2.5vl:7b` skipped steps in the same tests. For speed close to a hosted product, use a hosted model.
 
 Then try a real request, in this order:
 
