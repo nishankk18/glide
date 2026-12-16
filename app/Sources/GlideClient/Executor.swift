@@ -171,7 +171,7 @@ public final class Executor {
         }
         if let p = point, let pid = Apps.pidAt(p, excluding: [ownPID]) { return pid }
         if let last = lastPID { return last }
-        if let f = Apps.frontmost?.processIdentifier, f != ownPID { return f }
+        if let f = Apps.frontmostWorkApp?.processIdentifier, f != ownPID { return f }
         return nil
     }
 

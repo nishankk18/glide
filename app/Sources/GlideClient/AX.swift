@@ -207,6 +207,54 @@ public enum Apps {
 
     public static var frontmost: NSRunningApplication? { NSWorkspace.shared.frontmostApplication }
 
+    /// System agents that put a prompt in front of everything (a password
+    /// sheet, a permission question). Glide never works in them: they are
+    /// the user's to answer.
+    public static let promptAgents: Set<String> = [
+        "com.apple.LocalAuthentication.UIAgent", "com.apple.SecurityAgent", "com.apple.UserNotificationCenter",
+        "com.apple.coreservices.uiagent",
+    ]
+    nonisolated(unsafe) private static var lastWorkApp: NSRunningApplication?
+    private static let workLock = NSLock()
+
+    /// The app the user is working in: the one in front, or, while a system
+    /// prompt is in front, the app that was in front before it (if it still runs).
+    public static var frontmostWorkApp: NSRunningApplication? {
+        let f = frontmost
+        workLock.lock()
+        defer { workLock.unlock() }
+        if let id = f?.bundleIdentifier, promptAgents.contains(id) {
+            // The app whose window is on top under the prompt: it may have
+            // been opened or switched to after the prompt appeared.
+            if let top = topWindowApp() { return top }
+            if let last = lastWorkApp, !last.isTerminated { return last }
+            return nil
+        }
+        if let f, f.processIdentifier != ProcessInfo.processInfo.processIdentifier { lastWorkApp = f }
+        return f
+    }
+
+    /// The app owning the topmost ordinary window that is not Glide's own or a system prompt.
+    static func topWindowApp() -> NSRunningApplication? {
+        guard let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {
+            return nil
+        }
+        let own = ProcessInfo.processInfo.processIdentifier
+        for w in info {
+            guard (w[kCGWindowLayer as String] as? Int) == 0, let pid = w[kCGWindowOwnerPID as String] as? pid_t, pid != own,
+                  let app = NSRunningApplication(processIdentifier: pid), app.activationPolicy == .regular,
+                  !(app.bundleIdentifier.map(promptAgents.contains) ?? false)
+            else { continue }
+            return app
+        }
+        return nil
+    }
+
+    /// True while a system prompt is the app in front.
+    public static var systemPromptInFront: Bool {
+        frontmost?.bundleIdentifier.map(promptAgents.contains) ?? false
+    }
+
     /// The app that owns the on-screen window under a global point.
     public static func pidAt(_ p: CGPoint, excluding: Set<pid_t> = []) -> pid_t? {
         guard let info = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else {

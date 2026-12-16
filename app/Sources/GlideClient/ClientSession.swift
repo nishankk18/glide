@@ -530,7 +530,7 @@ public final class ClientSession {
         // No target app (whole screen): the app in front, the one being acted
         // on. Naming its buttons and fields lets a model write `type #3 "Jev"`
         // instead of guessing pixels and forgetting to click the field first.
-        let front: NSRunningApplication? = config.targetApp == nil ? Apps.frontmost : nil
+        let front: NSRunningApplication? = config.targetApp == nil ? Apps.frontmostWorkApp : nil
         if config.targetApp == nil {
             guard let f = front, f.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
         }
@@ -584,7 +584,7 @@ public final class ClientSession {
     }
 
     func publishState() {
-        let front = Apps.frontmost
+        let front = Apps.frontmostWorkApp  // the user's app, also while a system prompt is in front
         let p = Displays.pointer
         guard !busy else { return }
         let targetPID = config.targetApp.flatMap { t in capturer?.bound?.pid ?? ScreenCapturer.targetProcess(t)?.processIdentifier }
