@@ -75,6 +75,10 @@ Some requests never touch a model. Glide recognises them and runs them in about 
 | type hello | Types the text |
 | open Safari, open the Downloads folder | Opens the app or folder |
 | again, a little more | Repeats the last scroll, or half of it |
+| click the Learn more link, press Save | Presses that button, link or checkbox in the app in front, by its name |
+| type Alex in the Name field, then press Save | Fills the named field, then presses the named button |
+
+The last two work when each name matches exactly one thing on screen. If a name is unclear or missing, the request goes to the model instead.
 
 ## 5. Use a real model
 
