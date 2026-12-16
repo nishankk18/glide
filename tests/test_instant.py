@@ -470,7 +470,7 @@ def test_click_kind_survives_tab_and_nbsp():
 def test_a_question_mark_from_speech_to_text_does_not_hide_an_instant_command():
     from glide.instant import match
 
-    assert match("Zoom in?").keys == ("cmd", "=")
+    assert match("Zoom in?", platform="macos").keys == ("cmd", "=")
     assert match("Scroll down?").kind == "scroll"
     assert match("Can you make this bigger?") is None  # a real question still goes to the model
 
