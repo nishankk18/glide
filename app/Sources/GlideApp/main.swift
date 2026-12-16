@@ -427,6 +427,29 @@ if let i = argv.firstIndex(of: "--render-onboarding"), i + 1 < argv.count {
     let data = (try? JSONSerialization.data(withJSONObject: report, options: [.prettyPrinted, .sortedKeys])) ?? Data()
     try? data.write(to: URL(fileURLWithPath: argv[i + 1]))
     exit(0)
+} else if let i = argv.firstIndex(of: "--links"), i + 1 < argv.count {
+    // Diagnostic: the links and buttons the app in front exposes, with their
+    // frames, so an element missing from the table can be explained.
+    var lines: [String] = []
+    let named = i + 2 < argv.count ? NSRunningApplication.runningApplications(withBundleIdentifier: argv[i + 2]).first : nil
+    if let front = named ?? NSWorkspace.shared.frontmostApplication {
+        lines.append("app \(front.localizedName ?? "?")")
+        var stack = AXNode.application(pid: front.processIdentifier).allWindows.map { ($0, false) }
+        var seen = 0
+        while let (n, underWeb) = stack.popLast(), seen < 6000 {
+            seen += 1
+            let role = n.role
+            let web = underWeb || role == "AXWebArea"
+            if web, role == "AXLink" || role == "AXButton" || role == "AXTextField" {
+                let f = n.frame
+                lines.append("\(role) title=\(n.title.prefix(24)) label=\(n.label.prefix(24)) frame=\(f.map { "\(Int($0.minX)),\(Int($0.minY)) \(Int($0.width))x\(Int($0.height))" } ?? "nil")")
+            }
+            stack.append(contentsOf: n.children.reversed().map { ($0, web) })
+        }
+        lines.append("nodes \(seen)")
+    }
+    try? lines.joined(separator: "\n").write(toFile: argv[i + 1], atomically: true, encoding: .utf8)
+    exit(0)
 } else if let i = argv.firstIndex(of: "--shot"), i + 1 < argv.count {
     Shots.run(name: argv[i + 1], argv: argv)
 } else if let i = argv.firstIndex(of: "--self-test"), i + 1 < argv.count {

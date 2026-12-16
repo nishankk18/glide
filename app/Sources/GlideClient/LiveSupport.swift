@@ -47,6 +47,19 @@ public enum AXSearch {
         return (name, found)
     }
 
+    /// An element's box in screenshot pixels; nil when it is off the display,
+    /// unless `clampOffscreen` moves it to the nearest edge.
+    static func shotBox(_ f: CGRect, _ m: Mapping, clampOffscreen: Bool) -> ((x: Int, y: Int), (x: Int, y: Int))? {
+        let maxX = m.display.x + m.display.widthPt - 0.5, maxY = m.display.y + m.display.heightPt - 0.5
+        if let p0 = m.toShot(f.minX, f.minY), let p1 = m.toShot(min(f.maxX, maxX), min(f.maxY, maxY)) { return (p0, p1) }
+        guard clampOffscreen else { return nil }
+        let x0 = min(max(f.minX, m.display.x), maxX - 2), y0 = min(max(f.minY, m.display.y), maxY - 2)
+        guard let p0 = m.toShot(x0, y0), let p1 = m.toShot(min(max(f.maxX, x0 + 1), maxX), min(max(f.maxY, y0 + 1), maxY)) else {
+            return nil
+        }
+        return (p0, p1)
+    }
+
     /// `collect`, plus which of the found elements (by index) sit inside a web
     /// page (under an AXWebArea): a browser's own tabs and toolbar come first
     /// in reading order and would otherwise crowd the page's controls out of
@@ -69,9 +82,12 @@ public enum AXSearch {
             let web = underWeb || role == "AXWebArea"
             if isSecure(role: role, subrole: subrole) { continue }  // and nothing under it
             let title = n.title, label = n.label
-            if roles.contains(role), let f = n.frame, f.width > 1, f.height > 1,
-               let p0 = m.toShot(f.minX, f.minY), let p1 = m.toShot(min(f.maxX, m.display.x + m.display.widthPt - 0.5),
-                                                                     min(f.maxY, m.display.y + m.display.heightPt - 0.5))
+            // A page's control scrolled out of view can still be pressed or
+            // filled by name, with no scrolling: list it at the nearest edge.
+            let offscreenOK = web && (AXNode.pressRoles.contains(role) || AXNode.textRoles.contains(role))
+            // (A browser reports such a control clipped to nothing: 46 x 0.)
+            if roles.contains(role), let f = n.frame, (f.width > 1 && f.height > 1) || offscreenOK,
+               let (p0, p1) = shotBox(f, m, clampOffscreen: offscreenOK)
             {
                 let id = n.identifier
                 let placeholder = n.string("AXPlaceholderValue") ?? ""
