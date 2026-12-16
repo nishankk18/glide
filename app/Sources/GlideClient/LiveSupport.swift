@@ -43,17 +43,30 @@ public enum AXSearch {
     /// The walk behind `elements` and the element table (`ElementReader`):
     /// each listed element with its AX handle.
     static func collect(of a: NSRunningApplication?, mapping: Mapping?, limit: Int, maxNodes: Int) -> (String?, [(AXNode, AXElementInfo)]) {
-        guard let a, let m = mapping else { return (nil, []) }
+        let (name, found, _) = collectMarked(of: a, mapping: mapping, limit: limit, maxNodes: maxNodes)
+        return (name, found)
+    }
+
+    /// `collect`, plus which of the found elements (by index) sit inside a web
+    /// page (under an AXWebArea): a browser's own tabs and toolbar come first
+    /// in reading order and would otherwise crowd the page's controls out of
+    /// a short list.
+    static func collectMarked(of a: NSRunningApplication?, mapping: Mapping?, limit: Int, maxNodes: Int)
+        -> (String?, [(AXNode, AXElementInfo)], Set<Int>)
+    {
+        guard let a, let m = mapping else { return (nil, [], []) }
+        var inPage: Set<Int> = []
         let root = AXNode.application(pid: a.processIdentifier)
         WebAccessibility.enable(root, app: a)
         var out: [(AXNode, AXElementInfo)] = []
         // Each node with the nearest named ancestor and the dialog text it
         // inherits (ElementContext), for the brain's safety gate.
-        var stack = root.allWindows.map { ($0, "", "") }
+        var stack = root.allWindows.map { ($0, "", "", false) }
         var seen = 0
-        while let (n, ancestor, dialog) = stack.popLast(), seen < maxNodes, out.count < limit {
+        while let (n, ancestor, dialog, underWeb) = stack.popLast(), seen < maxNodes, out.count < limit {
             seen += 1
             let role = n.role, subrole = n.subrole
+            let web = underWeb || role == "AXWebArea"
             if isSecure(role: role, subrole: subrole) { continue }  // and nothing under it
             let title = n.title, label = n.label
             if roles.contains(role), let f = n.frame, f.width > 1, f.height > 1,
@@ -67,6 +80,7 @@ public enum AXSearch {
                 let named = !(title.isEmpty && label.isEmpty && id.isEmpty && placeholder.isEmpty && value.isEmpty)
                 if named || ElementContext.listsUnnamed(pressable: AXNode.pressRoles.contains(role), help: help, ancestor: ancestor) {
                     let unnamed = title.isEmpty && label.isEmpty && placeholder.isEmpty && help.isEmpty && id.isEmpty
+                    if web { inPage.insert(out.count) }
                     out.append((n, AXElementInfo(role: role, title: title.nilIfEmpty, label: label.nilIfEmpty, placeholder: placeholder.nilIfEmpty,
                                                  id: id.nilIfEmpty, value: value.nilIfEmpty,
                                                  x: p0.x, y: p0.y, w: max(1, p1.x - p0.x), h: max(1, p1.y - p0.y),
@@ -79,10 +93,10 @@ public enum AXSearch {
                 let own = title.isEmpty ? label : title
                 let childAncestor = ElementContext.ancestor(role: role, ownName: own, inherited: ancestor)
                 let childDialog = ElementContext.isDialog(role: role, subrole: subrole, title: own) ? dialogText(n, title: own) : dialog
-                stack.append(contentsOf: n.children.reversed().map { ($0, childAncestor, childDialog) })
+                stack.append(contentsOf: n.children.reversed().map { ($0, childAncestor, childDialog, web) })
             }
         }
-        return (a.localizedName, out)
+        return (a.localizedName, out, inPage)
     }
 
     /// A dialog's title and the text in it (static texts, a bounded walk,

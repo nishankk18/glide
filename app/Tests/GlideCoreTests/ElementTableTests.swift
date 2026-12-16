@@ -76,6 +76,22 @@ import Testing
         #expect(!ElementOrdering.sameTable(all, few))
     }
 
+    @Test func aWebPagesControlsComeBeforeTheBrowsersOwn() {
+        // A tab and a toolbar button sit above the page, so reading order alone lists them first.
+        var tab = entry("AXRadioButton", 10, 5, actionable: true, ref: 1)
+        var reload = entry("AXButton", 40, 30, actionable: true, ref: 2)
+        var save = entry("AXButton", 60, 400, actionable: true, ref: 3)
+        var text = entry("AXStaticText", 60, 300, actionable: false, ref: 4)
+        save.inPage = true
+        text.inPage = true
+        tab.inPage = false
+        reload.inPage = false
+        let (all, _) = ElementOrdering.numbered([tab, reload, text, save])
+        #expect(all.map(\.ref) == [3, 1, 2, 4])  // the page's button first; text still after every control
+        let (one, cut) = ElementOrdering.numbered([tab, reload, text, save], limit: 1)
+        #expect(one.map(\.ref) == [3] && cut)
+    }
+
     @Test func storeKeepsTheLastTables() {
         var s = ElementTableStore<Int>(capacity: 2)
         let (t, _) = ElementOrdering.numbered([entry("AXButton", 0, 0, actionable: true, ref: 9)])

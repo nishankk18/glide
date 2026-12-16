@@ -662,7 +662,13 @@ public final class Executor {
             return atCenter(.click(x: 0, y: 0, button: .left, count: 1))
         case .typeElement(_, let text):
             var out = typeIntoElement(text, pid: pid, mapping: mapping, focus: focus,
-                                      axInsert: { self.axType(text, app: app, planned: []) },
+                                      // Into this very field. Asking the app for "the focused
+                                      // field" could still name the one typed into before (a web
+                                      // page moves focus late), and the text landed there.
+                                      axInsert: {
+                                          node.isText ? self.axType(text, field: AXTextField(node), planned: [])
+                                              : self.axType(text, app: app, planned: [])
+                                      },
                                       clickCenter: { atCenter(.click(x: 0, y: 0, button: .left, count: 1)) })
             if out.ok { out.cursor = center }
             return out

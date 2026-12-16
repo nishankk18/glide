@@ -52,6 +52,8 @@ public struct ElementEntry<Ref> {
     public var actionable: Bool
     public var snapshot: ElementSnapshot
     public var ref: Ref
+    /// Inside a web page (not the browser's own tabs and toolbar). Listed first.
+    public var inPage = false
 
     public init(info: AXElementInfo, actionable: Bool, snapshot: ElementSnapshot, ref: Ref) {
         self.info = info
@@ -65,13 +67,14 @@ public enum ElementOrdering {
     public static let defaultLimit = 150
 
     /// Visible and actionable first (enabled controls, then disabled ones,
-    /// then text and images), each group in reading order; capped at `limit`
+    /// then text and images), each group with a web page's own elements ahead
+    /// of the browser's, then in reading order; capped at `limit`
     /// and numbered from 1. Returns the entries and whether any were cut.
     public static func numbered<Ref>(_ items: [ElementEntry<Ref>], limit: Int = defaultLimit) -> ([ElementEntry<Ref>], Bool) {
         func group(_ e: ElementEntry<Ref>) -> Int { e.actionable ? (e.snapshot.enabled ? 0 : 1) : 2 }
         let sorted = items.enumerated().sorted { a, b in
-            let ka = (group(a.element), a.element.info.y / 8, a.element.info.x, a.offset)
-            let kb = (group(b.element), b.element.info.y / 8, b.element.info.x, b.offset)
+            let ka = (group(a.element), a.element.inPage ? 0 : 1, a.element.info.y / 8, a.element.info.x, a.offset)
+            let kb = (group(b.element), b.element.inPage ? 0 : 1, b.element.info.y / 8, b.element.info.x, b.offset)
             return ka < kb
         }.map(\.element)
         var out = Array(sorted.prefix(max(0, limit)))
