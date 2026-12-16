@@ -87,6 +87,26 @@ The Demo model only shows the mechanics. For real tasks, pick a model in **Setti
 | A ChatGPT plan | **Use my ChatGPT plan** | The Codex CLI installed and signed in (`codex login`) |
 | A wish to keep everything local | **Ollama** | Ollama running on this Mac with a vision model |
 
+### Fully local: nothing leaves your Mac
+
+This is the setup Glide is tested with on an Apple silicon Mac with 24 GB of memory.
+
+```bash
+brew install ollama
+```
+
+```bash
+brew services start ollama
+```
+
+```bash
+ollama pull bonsai-2:27b
+```
+
+Then in **Settings > Models** choose **Local** and enter `bonsai-2:27b` as the model. For voice, open **Settings > Voice**, download **Parakeet** and select it.
+
+What to expect: a short task in a native app (type into a field and press a button, a sum in Calculator) takes about 8 to 20 seconds, at roughly 5 seconds a step. Smaller models answer faster and get more wrong: `qwen2.5vl:7b` skipped steps in the same tests. For speed close to a hosted product, use a hosted model.
+
 Then try a real request, in this order:
 
 1. Switch the mode to **Dry-run** and ask: `find the Downloads folder in Finder`. Glide shows where it would click and clicks nothing.
@@ -172,6 +192,9 @@ glide replay runs/
 | :--- | :--- |
 | macOS says Glide cannot be opened | System Settings > Privacy & Security > **Open Anyway** |
 | Glide cannot see the screen, or clicks do nothing | Check Screen Recording and Accessibility in System Settings > Privacy & Security. If you rebuilt Glide from source, grant them again: macOS ties them to each build |
+| A task stops with "Glide has no Accessibility permission" | Turn Glide on under System Settings > Privacy & Security > Accessibility, then reopen Glide. Glide asks macOS for this itself the first time it connects |
+| "Ollama is not running" | Open the Ollama app, or run `brew services start ollama` |
+| Glide acts on a system pop-up instead of your app | A macOS permission pop-up is in front. Answer it yourself; Glide will not click Allow for you |
 | "Cannot find its brain" | Built from source? Run `make app` in the Glide folder, then click Retry |
 | Push to talk does nothing | Check Microphone permission, and that ⌃Space is not taken by the input-source switcher (use ⌃⇧Space) |
 | Voice is transcribed in the wrong language | Set `stt_language` as shown in [Talk to it](#6-talk-to-it) |
