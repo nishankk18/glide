@@ -473,3 +473,51 @@ def test_a_question_mark_from_speech_to_text_does_not_hide_an_instant_command():
     assert match("Zoom in?").keys == ("cmd", "=")
     assert match("Scroll down?").kind == "scroll"
     assert match("Can you make this bigger?") is None  # a real question still goes to the model
+
+
+def _table(*els):
+    from glide.elements import parse_table
+
+    return parse_table(dict(table="t", frame_seq=1, frame=[1280, 800], elements=list(els)))
+
+
+NAME = dict(n=1, role="AXTextField", title="Name", x=10, y=10, w=80, h=20)
+CITY = dict(n=2, role="AXTextField", title="City", x=10, y=40, w=80, h=20)
+SAVE = dict(n=3, role="AXButton", title="Save", x=10, y=80, w=40, h=20)
+SAVE_AS = dict(n=4, role="AXButton", title="Save as", x=60, y=80, w=40, h=20)
+MORE = dict(n=5, role="AXLink", title="Learn more", x=10, y=120, w=60, h=14)
+SUB = dict(n=6, role="AXCheckBox", title="Subscribe to updates", x=10, y=150, w=14, h=14)
+LABEL = dict(n=7, role="AXStaticText", value="Save", x=200, y=80, w=40, h=14)
+
+
+def test_named_presses_and_typing_need_no_model():
+    from glide.instant import match_elements
+
+    t = _table(NAME, CITY, SAVE, SAVE_AS, MORE, SUB, LABEL)
+    assert match_elements("click the Learn more link", t) == ["press #5"]
+    assert match_elements("Press Save", t) == ["press #3"]  # the exact name wins over "Save as"; text is not a button
+    assert match_elements("tick the Subscribe to updates checkbox, then press Save", t) == ["press #6", "press #3"]
+    assert match_elements("type Alex in the Name field and Pune in the City field, then press Save", t) == [
+        'type #1 "Alex"',
+        'type #2 "Pune"',
+        "press #3",
+    ]
+    assert match_elements("On the test form page in Chrome, click the Learn more link", t) == ["press #5"]
+
+
+def test_anything_unclear_is_left_to_the_model():
+    from glide.instant import match_elements
+
+    t = _table(NAME, CITY, SAVE, SAVE_AS, MORE, SUB)
+    twins = _table(SAVE, dict(SAVE, n=8, x=300))
+    for text in (
+        "click the Delete button",  # no such element
+        "press Save and email it to Sam",  # one part is not a named press
+        "type Alex in the Phone field",  # no such field
+        "type Alex in the Save field",  # a button is not a text field
+        "summarise this page",
+    ):
+        assert match_elements(text, t) is None, text
+    assert match_elements("click Subscribe", t) == ["press #6"]  # the only element whose name starts with it
+    assert match_elements("press Save", twins) is None  # two elements with that name
+    assert match_elements("press Save", None) is None

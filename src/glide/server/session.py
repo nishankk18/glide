@@ -749,6 +749,12 @@ class Session:
         # always planned by the model.
         if key is None and provider is None:
             intent = instant.match(text, last_scroll=self.last_scroll, now=self.clock.now(), platform=self.platform)
+            if intent is None and not self.local and (mode or self.mode) in ("background", "drive", "dry-run"):
+                # Named presses and typing ("click the Learn more link") on the
+                # elements the app listed: no model, same gate.
+                named = instant.match_elements(text, self.elements.latest)
+                if named:
+                    intent = instant.Intent("lines", text="\n".join(named))
             if intent is not None:
                 return self.start_instant(text, intent, mode, decider, user=user)
         # A scripted planner (fake:demo and friends) replays fixed clicks and

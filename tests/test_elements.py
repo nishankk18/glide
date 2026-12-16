@@ -337,7 +337,7 @@ def test_stale_element_result_replans_on_a_newer_frame(monkeypatch):
         async with client(decider="fake") as (ws, s):
             await send(ws, "ax.elements", **payload(FIELD, SEARCH))
             await asyncio.sleep(0.05)
-            await send(ws, "input.text.append", text="press search")
+            await send(ws, "input.text.append", text="run the search for me")
             c = (await until(ws, "computer.commands"))["cmds"][0]
             await ws.send(frame(18, "red"))
             await send(
@@ -434,7 +434,7 @@ def test_a_repeated_element_number_that_now_names_something_else_is_refused_once
         async with client(decider="fake") as (ws, s):
             await send(ws, "ax.elements", **payload(FIELD, SEARCH, RESULT))
             await asyncio.sleep(0.05)
-            await send(ws, "input.text.append", text="press search")
+            await send(ws, "input.text.append", text="run the search for me")
             c = (await until(ws, "computer.commands"))["cmds"][0]
             assert c["line"] == "press #2"
             # The screen changes before the result: #2 is a different button from now on.

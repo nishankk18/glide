@@ -257,6 +257,8 @@ def plan(intent: Intent, width: int, height: int, pointer: tuple[int, int] | Non
         return [f"scroll {x} {y} {intent.dx} {dy}"]
     if k == "repeat":
         return [f"scroll {x} {y} {_scaled(intent.dx, intent.scale)} {_scaled(intent.dy, intent.scale)}"]
+    if k == "lines":  # match_elements: already command lines
+        return intent.text.split("\n")
     if k == "press":
         return ["press " + "+".join(intent.keys)]
     if k == "type":
@@ -273,6 +275,79 @@ def plan(intent: Intent, width: int, height: int, pointer: tuple[int, int] | Non
             return [f"double {x} {y}"]
         return [f"click {x} {y}" + (" right" if intent.button == "right" else "")]
     raise InstantError(f"unknown instant command {k!r}")
+
+
+# ------------------------------------------------- named elements, no model
+# "click the Learn more link", "type Alex in the Name field, then press Save":
+# when every part names exactly one element of the table the app sent, the
+# request needs no model. Anything unclear returns None and the model plans it.
+_PREFIX = re.compile(r"^(?:in|on)\s+[^,]{1,60},\s*", re.I)
+_SPLIT = re.compile(r"\s*(?:,\s*(?:and\s+)?then|\band then\b|\bthen\b|,\s*and\b|\band\b)\s*", re.I)
+_PRESS_EL = re.compile(
+    r"^(?:click|press|tap|hit|select|choose|tick|check|toggle)\s+(?:on\s+)?(?:the\s+|its\s+)?(.+?)"
+    r"(?:\s+(?:button|link|tab|checkbox|check box|switch|menu|item))?$",
+    re.I,
+)
+_TYPE_EL = re.compile(
+    r"^(?:type|enter|write|put)\s+(.+?)\s+(?:in|into|in to)\s+(?:the\s+)?(.+?)(?:\s+(?:text\s+)?(?:field|box|input))?$",
+    re.I,
+)
+_CONTINUE_TYPE = re.compile(
+    r"^(.+?)\s+(?:in|into|in to)\s+(?:the\s+)?(.+?)(?:\s+(?:text\s+)?(?:field|box|input))?$", re.I
+)
+_PRESS_ROLES = frozenset(
+    {"button", "link", "checkbox", "radiobutton", "menuitem", "menubutton", "popupbutton", "tab", "disclosuretriangle"}
+)
+_TEXT_ROLES = frozenset({"textfield", "textarea", "searchfield", "combobox"})
+
+
+def _norm(name: str) -> str:
+    return re.sub(r"[^a-z0-9 ]+", "", name.casefold()).strip()
+
+
+def _one(name: str, table, roles: frozenset[str]) -> int | None:
+    """The single element of `roles` called `name`: an exact name first, else
+    the only one whose name starts with it. None when none or several fit."""
+    from .commands import element_name, element_role
+
+    want = _norm(name)
+    if not want:
+        return None
+    named = [(n, _norm(element_name(el))) for n, el in table.elements.items() if element_role(el) in roles]
+    exact = [n for n, have in named if have == want]
+    if len(exact) == 1:
+        return exact[0]
+    if exact:
+        return None
+    close = [n for n, have in named if have.startswith(want + " ")]
+    return close[0] if len(close) == 1 else None
+
+
+def match_elements(text: str, table) -> list[str] | None:
+    """Command lines for a request made only of named presses and typing, or
+    None. `table` is the element table for the current frame (may be None)."""
+    if table is None or not getattr(table, "elements", None) or len(text) > 300 or "\n" in text:
+        return None
+    s = _PREFIX.sub("", _clean(text))
+    lines: list[str] = []
+    typing = False
+    for part in (p for p in _SPLIT.split(s) if p):
+        m = _TYPE_EL.match(part) or (typing and _CONTINUE_TYPE.match(part))  # "... and Pune in the City field"
+        if m:
+            n = _one(m.group(2), table, _TEXT_ROLES)
+            words = m.group(1).strip().strip("\"“”'")
+            if n is None or not words:
+                return None
+            lines.append(f"type #{n} {quote(words)}")
+            typing = True
+            continue
+        typing = False
+        m = _PRESS_EL.match(part)
+        n = _one(m.group(1), table, _PRESS_ROLES) if m else None
+        if n is None:
+            return None
+        lines.append(f"press #{n}")
+    return lines or None
 
 
 def pointer_in_frame(gx: float, gy: float, frame, displays: dict) -> tuple[int, int] | None:
