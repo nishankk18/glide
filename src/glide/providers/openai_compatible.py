@@ -14,7 +14,8 @@ from urllib.parse import urlsplit
 from ..commands import model_space
 from ..config import _is_loopback
 from ..redact import redact
-from ._http import client, sse_json
+from . import _http
+from ._http import sse_json
 from .base import Frame, Message, ProviderError, StreamTiming, ToolSpec
 
 OLLAMA_PORT = 11434
@@ -95,7 +96,7 @@ class OpenAICompatibleProvider:
         }
         if self.think_off:
             body["think"] = False
-        async with client(self.base_url).stream("POST", url, headers=self.headers(), json=body) as resp:
+        async with _http.client(self.base_url).stream("POST", url, headers=self.headers(), json=body) as resp:
             self.timing.mark_headers()
             if resp.status_code in (404, 405):
                 await resp.aread()
