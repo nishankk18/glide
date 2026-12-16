@@ -30,7 +30,9 @@ from ..commands import (
     LineParser,
     Rejected,
     coordinate_space,
+    command_element,
     element_name,
+    element_role,
     element_describe,
     parse_line,
     quote,
@@ -77,6 +79,7 @@ FINISHED_CHECK_PROMPT = (
     "elements now on screen. Answer yes only when every part of the task has been carried out and the "
     "elements show its result. Answer with one word: yes or no."
 )
+LOCAL_ELEMENTS = 50
 LOCAL_VENDORS = frozenset({"ollama", "lmstudio", "vllm"})
 LOCAL_MODEL_HINT = (
     "Act by clicking the control you can see in the screenshot. Do not use keyboard shortcuts unless the "
@@ -816,7 +819,12 @@ class Brain:
             status = "ok, simulated"
         if verdict.action == "confirm":
             status += ", would ask user" if self.cfg.dry_run else ""
-        self.confirmed.append(f"{cmd.as_written} ({status})")
+        # `press #28` means nothing once the screen has changed and #28 is
+        # something else: keep what it was (`press #28 [link "Learn more"]`).
+        what = cmd.as_written
+        if (el := command_element(cmd)) and (name := element_name(el)):
+            what += f" [{element_role(el)} {quote(name[:60])}]"
+        self.confirmed.append(f"{what} ({status})")
         self._report(cmd, res.events, verdict, timing)
         if cmd.verb == "open" and res.error is None:
             self._opened = cmd.args["text"]
@@ -1033,8 +1041,15 @@ class Brain:
             dry_run=self.cfg.dry_run,
             stable_first=self.local_model,
             space=self.space,
-            elements=table.lines(self.space, brief=text_only) if table else None,
-            elements_truncated=bool(table and table.truncated),
+            # A model on this computer reads about 100 tokens a second: a web
+            # page's hundred elements cost ten seconds, so it gets the first
+            # fifty (the app lists what can be acted on first).
+            elements=(
+                table.lines(self.space, limit=LOCAL_ELEMENTS, brief=True) if text_only else table.lines(self.space)
+            )
+            if table
+            else None,
+            elements_truncated=bool(table and (table.truncated or (text_only and len(table) > LOCAL_ELEMENTS))),
             guide=self.cfg.guide,
             app_notes=self.app_notes.for_app(self.notes_app()) if self.app_notes else None,
         )
