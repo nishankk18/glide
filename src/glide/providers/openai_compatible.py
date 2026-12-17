@@ -136,6 +136,29 @@ def is_ollama(vendor: str, base_url: str) -> bool:
         return False
 
 
+async def keep_warm(model: str, base_url: str, every: float = 240.0, post=None) -> None:
+    """Keep an Ollama model loaded while the brain runs: Ollama unloads an idle
+    model after 5 minutes, and the next request then waits 15 to 20 seconds
+    for the reload. An empty generate call loads it and resets that timer.
+    Failures are ignored: the real request reports a stopped Ollama."""
+    import asyncio
+
+    import httpx
+
+    url = base_url.rstrip("/").removesuffix("/v1") + "/api/generate"
+
+    async def _post():
+        async with httpx.AsyncClient(timeout=120) as c:
+            await c.post(url, json={"model": model, "keep_alive": "10m"})
+
+    while True:
+        try:
+            await (post or _post)()
+        except Exception:  # noqa: BLE001
+            pass
+        await asyncio.sleep(every)
+
+
 def create(model: str, config, vendor: str = "openai-compatible") -> OpenAICompatibleProvider:
     key_vendor = vendor if vendor in config.key_envs else "openai-compatible"
     base_url = config.base_url(vendor)

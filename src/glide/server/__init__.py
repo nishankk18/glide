@@ -184,4 +184,24 @@ async def serve(host, port, cfg):
         else:
             control = await asyncio.start_unix_server(hub.control, path)
         async with control:
-            await asyncio.Future()
+            warm = _keep_local_model_warm(cfg)
+            try:
+                await asyncio.Future()
+            finally:
+                if warm:
+                    warm.cancel()
+
+
+def _keep_local_model_warm(cfg):
+    """A background task that keeps an Ollama planner model loaded, or None."""
+    from ..config import split_spec
+    from ..providers.openai_compatible import is_ollama, keep_warm
+
+    vendor, model = split_spec(cfg.provider)
+    try:
+        base = cfg.base_url(vendor)
+    except Exception:  # noqa: BLE001
+        return None
+    if not model or not is_ollama(vendor, base):
+        return None
+    return asyncio.create_task(keep_warm(model, base))

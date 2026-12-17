@@ -474,3 +474,30 @@ def test_vercel_key_shape_is_redacted():
 def test_cache_dates_are_utc():
     cat = catalog.Catalog("openrouter", [], 0.0, "cache")
     assert cat.date == "1970-01-01 00:00 UTC"
+
+
+def test_an_ollama_model_is_kept_loaded_while_the_brain_runs():
+    import asyncio
+
+    from glide.config import Config
+    from glide.providers.openai_compatible import keep_warm
+    from glide.server import _keep_local_model_warm
+
+    calls = []
+
+    async def post():
+        calls.append(1)
+        if len(calls) == 2:
+            raise OSError("ollama stopped")  # ignored: the real request reports it
+
+    async def main():
+        t = asyncio.create_task(keep_warm("m", "http://localhost:11434/v1", every=0.01, post=post))
+        await asyncio.sleep(0.08)
+        t.cancel()
+        assert _keep_local_model_warm(Config(provider="claude:claude-sonnet-5-5")) is None  # hosted: nothing to warm
+        w = _keep_local_model_warm(Config(provider="ollama:some-model"))
+        assert w is not None
+        w.cancel()
+
+    asyncio.run(main())
+    assert len(calls) >= 3
