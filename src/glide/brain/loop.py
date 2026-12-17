@@ -126,6 +126,7 @@ class BrainConfig:
     # The model sees its own drawings in the screenshots (the client lets
     # the drawing layer into capture). The prompt says which marks are its own.
     draw_visible: bool = False
+    prime_dir: str = ""  # where a local model's planner instructions are saved for the next start
     # The Glide app client runs the lines: it can `open "Name"` (prompt.py).
     app_client: bool = False
     # Background mode: input goes to one app's pid, so global shortcuts
@@ -1117,6 +1118,10 @@ class Brain:
             draw_visible=self.cfg.draw_visible,
         )
         self._system_prompt = prompt
+        if self.local_model and self.cfg.prime_dir:
+            from ..providers.openai_compatible import remember_prompt
+
+            remember_prompt(getattr(self.provider, "model", ""), prompt, self.cfg.prime_dir)
         messages = [Message("system", prompt), Message("user", context)]
         self.print(
             f"turn {turn}: frame #{frame.seq} age {1000 * (request_t - obs_t):.0f} ms, "

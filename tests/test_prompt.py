@@ -16,3 +16,12 @@ def test_stable_first_keeps_every_line_and_moves_the_changing_ones_last():
     assert lines[1].startswith("Mode: background")
     assert lines[-1].startswith("Turn 2 of 6")
     assert lines.index("Confirmed commands: " + confirmed) > 1
+
+
+def test_a_local_models_instructions_are_saved_for_the_next_start(tmp_path):
+    from glide.providers.openai_compatible import _prime_file, remember_prompt
+
+    remember_prompt("bonsai-2:27b", "instructions v1", str(tmp_path))
+    remember_prompt("bonsai-2:27b", "instructions v2", str(tmp_path))
+    assert _prime_file("bonsai-2:27b", str(tmp_path)).read_text() == "instructions v2"
+    assert _prime_file("a/b:c", str(tmp_path)).name == "prime-a-b-c.txt"  # a model name never makes a path

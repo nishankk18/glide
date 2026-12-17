@@ -204,4 +204,4 @@ def _keep_local_model_warm(cfg):
         return None
     if not model or not is_ollama(vendor, base):
         return None
-    return asyncio.create_task(keep_warm(model, base))
+    return asyncio.create_task(keep_warm(model, base, cfg.data_dir))

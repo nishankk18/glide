@@ -476,22 +476,23 @@ def test_cache_dates_are_utc():
     assert cat.date == "1970-01-01 00:00 UTC"
 
 
-def test_an_ollama_model_is_kept_loaded_while_the_brain_runs():
+def test_an_ollama_model_is_kept_loaded_while_the_brain_runs(tmp_path):
     import asyncio
 
     from glide.config import Config
-    from glide.providers.openai_compatible import keep_warm
+    from glide.providers.openai_compatible import keep_warm, remember_prompt
     from glide.server import _keep_local_model_warm
 
     calls = []
 
-    async def post():
-        calls.append(1)
+    async def post(prime):
+        calls.append(prime)
         if len(calls) == 2:
             raise OSError("ollama stopped")  # ignored: the real request reports it
 
     async def main():
-        t = asyncio.create_task(keep_warm("m", "http://localhost:11434/v1", every=0.01, post=post))
+        remember_prompt("m", "the instructions", str(tmp_path))
+        t = asyncio.create_task(keep_warm("m", "http://localhost:11434/v1", str(tmp_path), every=0.01, post=post))
         await asyncio.sleep(0.08)
         t.cancel()
         assert _keep_local_model_warm(Config(provider="claude:claude-sonnet-5-5")) is None  # hosted: nothing to warm
@@ -501,3 +502,4 @@ def test_an_ollama_model_is_kept_loaded_while_the_brain_runs():
 
     asyncio.run(main())
     assert len(calls) >= 3
+    assert calls[0] == "the instructions" and calls[1] == ""  # read in once, at start
