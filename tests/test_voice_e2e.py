@@ -301,6 +301,25 @@ def test_stop_mid_task_stops_before_the_next_command(how, offline, whisper, monk
     assert offline == []
 
 
+def test_speaking_while_a_task_runs_says_so_plainly(offline, whisper, monkeypatch):  # noqa: F811
+    """A second request during a task was refused as busy but shown as
+    "Cannot transcribe or start task", though the speech was heard."""
+    whisper.text = RECORDED["en_open_type"]
+
+    async def body(c, created, planner):
+        c.hold.clear()
+        await c.speak("en_open_type")
+        await c.wait(lambda e: e["type"] == "computer.commands")
+        mark = len(c.events)
+        await c.speak("en_open_type")
+        err = await c.wait(lambda e: e["type"] == "error", start=mark)
+        assert err["data"]["message"].startswith("Still working on your last request")
+        c.hold.set()
+        await c.settle()
+
+    wire(local("en"), body, monkeypatch)
+
+
 @pytest.mark.parametrize("name", ["silence", "cough"])
 def test_noise_starts_nothing_and_the_session_still_answers(name, offline, whisper, monkeypatch):  # noqa: F811
     """Check 5: silence is not even transcribed; a cough's "[gunshot]" plans

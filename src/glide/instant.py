@@ -6,6 +6,7 @@
                                -> scroll X Y 0 DY   (a page is 85% of the frame height)
     next tab | previous tab    -> press control+tab | press control+shift+tab
     zoom in | zoom out         -> press cmd+= | press cmd+-   (ctrl on Windows and Linux)
+    minimize [this window]     -> press cmd+m                 (macOS)
     press <key chord>          -> press <chord>
     click | double click | right click   -> at the pointer
     type <text>                -> type "<text>"
@@ -200,6 +201,12 @@ def match(
     if m:
         shortcut = "cmd" if resolve_platform(platform) == "macos" else "control"  # ctrl on Windows and Linux
         return Intent("press", keys=(shortcut, "=") if m.group(1) == "in" else (shortcut, "-"))
+
+    # macOS only: Windows and Linux have no one shortcut every window honours.
+    if resolve_platform(platform) == "macos" and re.fullmatch(
+        r"minimi[sz]e(\s+(this|the)(\s+window)?|\s+window)?", low
+    ):
+        return Intent("press", keys=("cmd", "m"))
 
     if verb == "press" and rest:
         chord = re.sub(r"^(the\s+)", "", rest, flags=re.I)

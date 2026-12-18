@@ -521,3 +521,12 @@ def test_anything_unclear_is_left_to_the_model():
     assert match_elements("click Subscribe", t) == ["press #6"]  # the only element whose name starts with it
     assert match_elements("press Save", twins) is None  # two elements with that name
     assert match_elements("press Save", None) is None
+
+
+def test_minimize_is_an_instant_command_on_macos_only():
+    from glide.instant import match
+
+    assert match("Minimize.", platform="macos").keys == ("cmd", "m")
+    assert match("minimise this window", platform="macos").keys == ("cmd", "m")
+    assert match("minimize", platform="windows") is None
+    assert match("minimize my costs", platform="macos") is None

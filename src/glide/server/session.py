@@ -433,6 +433,14 @@ class Session:
                 # a task runs (a new task would only be refused as busy).
                 await self.stop()
                 return
+            if self.turn_busy():
+                # Say why, not "Cannot transcribe or start task": the speech was heard.
+                await self.emit(
+                    "error",
+                    code="audio",
+                    message='Still working on your last request. Say "stop" or press Esc twice, then ask again.',
+                )
+                return
             if not self.guard_tripped():
                 await self.start(text, user=True)  # spoken by the user
         except MissingSTTKey as exc:
