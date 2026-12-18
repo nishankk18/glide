@@ -75,6 +75,8 @@ Some requests never touch a model. Glide recognises them and runs them in about 
 | type hello | Types the text |
 | open Safari, open the Downloads folder | Opens the app or folder |
 | again, a little more | Repeats the last scroll, or half of it |
+| minimize, minimize this window | Minimizes the window in front (Mac) |
+| minimize. scroll down. | Several instant commands in one breath run in order |
 | click the Learn more link, press Save | Presses that button, link or checkbox in the app in front, by its name |
 | type Alex in the Name field, then press Save | Fills the named field, then presses the named button |
 

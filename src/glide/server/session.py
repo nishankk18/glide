@@ -758,6 +758,9 @@ class Session:
         # always planned by the model.
         if key is None and provider is None:
             intent = instant.match(text, last_scroll=self.last_scroll, now=self.clock.now(), platform=self.platform)
+            if intent is None:
+                # "Minimize. Scroll down." or "minimize <the app in front>".
+                intent = instant.match_sequence(text, front=self.state.get("frontmost_app"), platform=self.platform)
             if intent is None and not self.local and (mode or self.mode) in ("background", "drive", "dry-run"):
                 # Named presses and typing ("click the Learn more link") on the
                 # elements the app listed: no model, same gate.

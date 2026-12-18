@@ -85,6 +85,7 @@ class Intent:
     count: int = 1
     scale: float = 1.0  # repeat: 1 = again, 0.5 = a little more
     pages: float = 0.0  # scroll: signed pages (down > 0); plan() turns it into pixels of the frame
+    parts: tuple = ()  # seq: the intents of a request said in one breath, in order
 
 
 def _clean(text: str) -> str:
@@ -264,6 +265,8 @@ def plan(intent: Intent, width: int, height: int, pointer: tuple[int, int] | Non
         return [f"scroll {x} {y} {intent.dx} {dy}"]
     if k == "repeat":
         return [f"scroll {x} {y} {_scaled(intent.dx, intent.scale)} {_scaled(intent.dy, intent.scale)}"]
+    if k == "seq":
+        return [line for part in intent.parts for line in plan(part, width, height, pointer)]
     if k == "lines":  # match_elements: already command lines
         return intent.text.split("\n")
     if k == "press":
@@ -355,6 +358,36 @@ def match_elements(text: str, table) -> list[str] | None:
             return None
         lines.append(f"press #{n}")
     return lines or None
+
+
+_BREATH = re.compile(r"(?<=[.!?;])\s+|\s*,?\s*\b(?:and then|then)\b\s*", re.I)
+
+
+def match_sequence(text: str, *, front: str | None = None, platform: str | None = None) -> Intent | None:
+    """A spoken request made of two to four instant commands ("Minimize.
+    Scroll down."), or "minimize <the app in front>" (macOS). None when any
+    part is not instant: the model then plans the whole request."""
+    mac = resolve_platform(platform) == "macos"
+
+    def one(part: str) -> Intent | None:
+        i = match(part, platform=platform)
+        if (
+            i is None
+            and mac
+            and front
+            and _clean(part).casefold() in (f"minimize {front}".casefold(), f"minimise {front}".casefold())
+        ):
+            return Intent("press", keys=("cmd", "m"))
+        # "again" and "click" need the last scroll or the pointer of their own turn.
+        return None if i is not None and i.kind in ("repeat", "click") else i
+
+    parts = [p for p in _BREATH.split(text.strip()) if p and p.strip()]
+    if not 1 <= len(parts) <= 4 or len(text) > 200:
+        return None
+    intents = [one(p) for p in parts]
+    if any(i is None for i in intents):
+        return None
+    return intents[0] if len(intents) == 1 else Intent("seq", parts=tuple(intents))
 
 
 def pointer_in_frame(gx: float, gy: float, frame, displays: dict) -> tuple[int, int] | None:

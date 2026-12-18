@@ -530,3 +530,20 @@ def test_minimize_is_an_instant_command_on_macos_only():
     assert match("minimise this window", platform="macos").keys == ("cmd", "m")
     assert match("minimize", platform="windows") is None
     assert match("minimize my costs", platform="macos") is None
+
+
+def test_instant_commands_said_in_one_breath_run_in_order():
+    from glide.instant import match_sequence, plan
+
+    seq = match_sequence("Minimize Claude. Scroll down.", front="Claude", platform="macos")
+    lines = plan(seq, 1000, 800, (500, 400))
+    assert lines[0] == "press cmd+m" and lines[1].startswith("scroll 500 400") and len(lines) == 2
+    assert plan(match_sequence("next tab, then zoom in", platform="macos"), 1000, 800) == [
+        "press control+tab",
+        "press cmd+=",
+    ]
+    assert match_sequence("minimize Claude", front="Claude", platform="macos").keys == ("cmd", "m")
+    # Not the app in front, or a part the model must plan: nothing instant.
+    assert match_sequence("minimize Safari", front="Claude", platform="macos") is None
+    assert match_sequence("Scroll down. Email this page to Sam.", platform="macos") is None
+    assert match_sequence("minimize Claude", front="Claude", platform="windows") is None

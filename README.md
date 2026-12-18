@@ -51,7 +51,7 @@
 
 ## 🤔 Why Glide
 
-| 0 | 0 | 4 | 10+ | 2,166 |
+| 0 | 0 | 4 | 10+ | 2,169 |
 | :---: | :---: | :---: | :---: | :---: |
 | telemetry | vendor SDKs | input modes | model providers | automated tests passing |
 
@@ -220,7 +220,7 @@ New in this release:
 | **A glider for a cursor** | The companion is a paper glider whose nose is the pointer tip, in the overlay, the menu bar and the app icon. |
 | **Its own look** | Ink on paper with a dot-grid stage and a glide path. Teal is kept for the companion and what it is doing right now; buttons, switches and finished steps are ink. Settings follows your Mac's accent colour. Contrast tests pass in light and dark. |
 | **A tutorial** | [docs/TUTORIAL.md](docs/TUTORIAL.md): install, first run, modes, voice, safety and troubleshooting. |
-| **Tests for all of it** | 1,794 Python and 372 Swift tests, all passing. |
+| **Tests for all of it** | 1,797 Python and 372 Swift tests, all passing. |
 
 ## How it works
 
