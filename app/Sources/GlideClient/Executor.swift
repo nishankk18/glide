@@ -165,19 +165,33 @@ public final class Executor {
 
     // MARK: - Target resolution
 
+    /// Replaceable in tests.
+    public var isRunning: (pid_t) -> Bool = { NSRunningApplication(processIdentifier: $0)?.isTerminated == false }
+    /// Runs a shortcut through the app's menu (MenuShortcut). Replaceable in tests.
+    public var runShortcut: ([String], pid_t) -> String? = { MenuShortcut.run($0, pid: $1) }
+
+    /// A new request is about the app in front of the user, not the one the
+    /// last request ended in.
+    public func beginTask() {
+        guard held.isEmpty else { return }
+        lastPID = nil
+        lastFocused = nil
+    }
+
     public func targetPID(at point: CGPoint?) -> pid_t? {
         if let name = targetApp {
             return Apps.find(name)?.processIdentifier
         }
         if let p = point, let pid = Apps.pidAt(p, excluding: [ownPID]) { return pid }
-        if let last = lastPID { return last }
+        // Not an app that has quit since: keys sent there went nowhere, and still counted as done.
+        if let last = lastPID, isRunning(last) { return last }
         if let f = Apps.frontmostWorkApp?.processIdentifier, f != ownPID { return f }
         return nil
     }
 
     // MARK: - Execute
 
-    public func execute(_ cmd: Command, mapping: Mapping?) -> ExecOutcome {
+    public func execute(_ cmd: Command, mapping: Mapping?, asked: Bool = false) -> ExecOutcome {
         // Guide never acts: refused before planning, so nothing is posted or held.
         if mode == .guide && !cmd.isGuideSafe {
             return ExecOutcome(ok: false, error: Self.guideRefusal, via: "none")
@@ -185,7 +199,7 @@ public final class Executor {
         if cmd.element != nil {  // only executeElement acts on table ids
             return ExecOutcome(ok: false, error: "bad_command: element commands need an element table", via: "none")
         }
-        if case .open(let name) = cmd { return open(name) }
+        if case .open(let name) = cmd { return open(name, asked: asked) }
         // The picture travels with the wire command; the session calls copyPicture.
         if case .copyRegion = cmd { return copyPicture(nil) }
         var planHeld = held
@@ -300,6 +314,11 @@ public final class Executor {
             if let out = axType(text, app: app, planned: planned) { return out }
         case .press(let keys) where keys.count == 1:
             if let out = axPress(keys[0], app: app, planned: planned) { return out }
+        case .press(let keys) where held.isEmpty && keys.contains("cmd"):
+            let t = clock.now()
+            if let via = runShortcut(keys, pid) {
+                return ExecOutcome(ok: true, via: via, postedAt: t, observed: ["pid": String(pid)], planned: planned, cursor: cursor)
+            }
         default:
             break
         }
@@ -498,6 +517,11 @@ public final class Executor {
                 failed = e != nil
                 done.signal()
             }
+        case .site(let url):
+            ws.open(url, configuration: cfg) { _, e in
+                failed = e != nil
+                done.signal()
+            }
         case .folder(let path):
             // Finder, never the folder's default handler: a folder only ever shows in Finder.
             guard let finder = ws.urlForApplication(withBundleIdentifier: "com.apple.finder") else { return "open_failed" }
@@ -523,11 +547,13 @@ public final class Executor {
     /// Background opens without bringing anything forward; drive brings it
     /// forward. A session with a target app opens only that app. What the
     /// brain gets back is the kind (app or folder), never another app's name.
-    func open(_ name: String) -> ExecOutcome {
+    /// `asked`: the user named it in their own words, so it comes forward in
+    /// Background too, and an https address opens in the default browser.
+    func open(_ name: String, asked: Bool = false) -> ExecOutcome {
         func fail(_ why: String) -> ExecOutcome { ExecOutcome(ok: false, error: why, via: "none") }
         // execute() refuses this first in Guide; kept here too so no path opens an app.
         if mode == .guide { return fail(Self.guideRefusal) }
-        guard let target = resolveOpen(name) else { return fail("open_not_found") }
+        guard let target = (asked ? OpenTarget.site(name) : nil) ?? resolveOpen(name) else { return fail("open_not_found") }
         let kind: String
         switch target {
         case .app(let path):
@@ -536,12 +562,15 @@ public final class Executor {
         case .folder:
             kind = "folder"
             if targetApp != nil { return fail("off_target_app") }
+        case .site:
+            kind = "site"
+            if targetApp != nil { return fail("off_target_app") }
         }
         if mode == .dryRun {
             return ExecOutcome(ok: true, via: "dry-run", postedAt: clock.now(), observed: ["open": kind])
         }
         let t = clock.now()
-        if let err = performOpen(target, mode == .drive) { return fail(err) }
+        if let err = performOpen(target, asked || mode == .drive) { return fail(err) }
         // Background opens without bringing the app forward, so nothing says
         // where the next keys go: a `press cmd+l` straight after `open
         // "Safari"` came back as no_target_app, or went to the app used before.

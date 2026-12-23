@@ -75,8 +75,14 @@ Some requests never touch a model. Glide recognises them and runs them in about 
 | type hello | Types the text |
 | open Safari, open the Downloads folder | Opens the app or folder |
 | again, a little more | Repeats the last scroll, or half of it |
-| minimize, minimize this window | Minimizes the window in front (Mac) |
+| go back, reload, new tab, close this tab, reopen the closed tab | The browser shortcut (Mac) |
+| undo, copy, paste, select all, save, find, print | The app shortcut (Mac) |
+| minimize, hide, full screen, close this window | Acts on the window in front (Mac) |
+| scroll to the top, scroll to the bottom | Goes all the way |
+| go to github.com, search YouTube for gliders, google tide times | Opens the page in your browser (Mac) |
+| go to the third tab, bookmark this page | In a browser (Mac) |
 | minimize. scroll down. | Several instant commands in one breath run in order |
+| search for invoice | In an app or page with one search field and a Search button |
 | click the Learn more link, press Save | Presses that button, link or checkbox in the app in front, by its name |
 | type Alex in the Name field, then press Save | Fills the named field, then presses the named button |
 

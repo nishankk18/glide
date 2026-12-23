@@ -220,10 +220,17 @@ def test_risk_question_marks_element_text_as_untrusted():
 # ----------------------------------------------------------------- server
 @asynccontextmanager
 async def client(
-    mode="background", target="FixtureApp", decider="local", script=None, monkeypatch=None, modes=None, platform=None
+    mode="background",
+    target="FixtureApp",
+    decider="local",
+    script=None,
+    monkeypatch=None,
+    modes=None,
+    platform=None,
+    **cfg,
 ):
     """`platform`: the client's OS in session.create; None leaves it out (the brain's own OS)."""
-    hub = Hub(Config(provider="fake", decider=decider, stt="fake:search"))
+    hub = Hub(Config(provider="fake", decider=decider, stt="fake:search", **cfg))
     with socket_dir() as tmp:
         async with ws_connection(hub.websocket, tmp + "/ws") as ws:
             create = dict(mode=mode, modes=modes or ["dry-run", "background", "drive", mode])
@@ -315,7 +322,7 @@ def test_planner_gets_the_table_and_acts_by_id(monkeypatch):
         async with client(decider="fake") as (ws, s):
             await send(ws, "ax.elements", **payload(FIELD, SEARCH, RESULT))
             await asyncio.sleep(0.05)
-            await send(ws, "input.text.append", text="search for Jev")
+            await send(ws, "input.text.append", text="run a search about Jev")
             lines = []
             for _ in range(3):
                 c = (await until(ws, "computer.commands"))["cmds"][0]
@@ -452,3 +459,96 @@ def test_a_repeated_element_number_that_now_names_something_else_is_refused_once
             assert "#2 is now button" in told and "Update browser" in told
 
     asyncio.run(asyncio.wait_for(run(), 30))
+
+
+async def _run_acks(ws, stop):
+    lines = []
+    seq = 18
+    while True:
+        ev = json.loads(await asyncio.wait_for(ws.recv(), 10))
+        if ev["type"] == "computer.commands":
+            c = ev["data"]["cmds"][0] if "data" in ev else ev["cmds"][0]
+            lines.append(c["line"])
+            await send(ws, "computer.command.results", results=[dict(cmd_id=c["cmd_id"], at=1, ok=True)])
+            await ws.send(frame(seq, "red" if seq % 2 else "blue"))
+            await send(ws, "ax.elements", **payload(FIELD, SEARCH, RESULT, table=f"t{seq}", seq=seq))
+            seq += 1
+        if ev["type"] == "task.updated" and (ev.get("data") or ev).get("state") in stop:
+            return lines, (ev.get("data") or ev)
+
+
+def test_a_local_model_plans_from_the_list_and_is_asked_once_if_it_is_finished(monkeypatch, tmp_path):
+    """The whole local path in the real session: short instructions, no
+    picture, the shared prefix, the yes/no check, and the saved instructions
+    (an unset config field once broke every local task and no test saw it)."""
+    from glide.brain.prompt import LOCAL_TEXT_PROMPT
+    from glide.providers.openai_compatible import _prime_file
+
+    planner = FakeProvider(script=['type #1 "Jev"\npress #2\n', "yes"])
+    planner.vendor, planner.model = "ollama", "m"
+    monkeypatch.setattr("glide.server.session.get_provider", lambda *_: planner)
+
+    async def run():
+        async with client(decider="fake", data_dir=str(tmp_path)) as (ws, s):
+            await send(ws, "ax.elements", **payload(FIELD, SEARCH, RESULT))
+            await asyncio.sleep(0.05)
+            await send(ws, "input.text.append", text="run a search for Jev please and thanks")
+            lines, last = await _run_acks(ws, ("done", "stopped"))
+            assert last["state"] == "done" and lines[:2] == ['type #1 "Jev"', "press #2"]
+            plan, check = planner.calls[0]["messages"], planner.calls[1]["messages"]
+            assert plan[0].content == check[0].content == LOCAL_TEXT_PROMPT  # one cached prefix
+            assert plan[1].content.startswith("PLAN\nTask: ") and '#2 button "Search"' in plan[1].content
+            assert not planner.calls[0].get("images")
+            assert check[1].content.startswith("CHECK\nTask: ") and "press #2" in check[1].content
+            assert _prime_file("m", str(tmp_path)).read_text() == LOCAL_TEXT_PROMPT
+
+    asyncio.run(run())
+
+
+def test_a_local_model_that_asks_to_look_gets_the_picture(monkeypatch, tmp_path):
+    planner = FakeProvider(script=["look\n", "press #2\n", "yes"])
+    planner.vendor, planner.model = "ollama", "m"
+    monkeypatch.setattr("glide.server.session.get_provider", lambda *_: planner)
+
+    async def run():
+        async with client(decider="fake", data_dir=str(tmp_path)) as (ws, s):
+            await send(ws, "ax.elements", **payload(FIELD, SEARCH, RESULT))
+            await asyncio.sleep(0.05)
+            await send(ws, "input.text.append", text="run the search for me")
+            lines, last = await _run_acks(ws, ("done", "stopped"))
+            assert last["state"] == "done" and lines[0] == "press #2"
+            assert not planner.calls[0].get("images") and planner.calls[1].get("images")
+            assert "here is the screenshot" in planner.calls[1]["messages"][1].content
+
+    asyncio.run(run())
+
+
+def test_the_elements_kept_are_the_ones_the_task_is_about():
+    links = [dict(n=i, role="AXLink", title=f"Menu entry {i}", x=5, y=5, w=10, h=10) for i in range(1, 60)]
+    els = [*links, dict(n=60, role="AXTextField", title="Search", x=5, y=5, w=10, h=10)]
+    els.append(dict(n=61, role="AXLink", title="Hang gliders", x=5, y=5, w=10, h=10))
+    t = table(*els)
+    keep = t.relevant("open the page on hang gliding", 20)
+    assert len(keep) == 20 and {60, 61} <= keep and 1 in keep and 59 not in keep
+    assert t.relevant("anything", 100) is None  # everything fits: nothing is dropped
+    assert [line.split()[0] for line in t.lines(only={61, 2})] == ["#2", "#61"]  # numbers and order stay
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="unix sockets")
+def test_sockets_of_dead_brains_are_removed_and_live_ones_kept():
+    import socket
+    import tempfile
+    from pathlib import Path
+
+    from glide.server import sweep_sockets
+
+    with tempfile.TemporaryDirectory(dir="/tmp") as d:
+        dead, live = Path(d, "control-1.sock"), Path(d, "control-2.sock")
+        s = socket.socket(socket.AF_UNIX)
+        s.bind(str(dead))
+        s.close()
+        with socket.socket(socket.AF_UNIX) as s:
+            s.bind(str(live))
+            s.listen()
+            assert sweep_sockets(Path(d)) == 1
+            assert live.exists() and not dead.exists()

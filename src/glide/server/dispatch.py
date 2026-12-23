@@ -179,6 +179,7 @@ class WireSink(Executor):
         self.s = session
         # Set when a scripted planner drives this sink: its lines never leave dry-run.
         self.scripted = scripted
+        self.asked: frozenset[str] = frozenset()  # raw lines of an instant command
         self.clipboard_said = False
 
     async def execute(self, cmd, frame):
@@ -209,6 +210,9 @@ class WireSink(Executor):
             frame_seq=frame.seq,
             mode=s.mode,
         )
+        if cmd.verb == "open" and cmd.raw in self.asked:
+            # The user named it: bring it to the front, and a web address may open.
+            item["asked"] = True
         if point := target(cmd, frame):
             item["target"] = point
         if cmd.verb == "copy":

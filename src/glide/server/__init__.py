@@ -12,6 +12,7 @@ import json
 import logging
 import os
 import secrets
+import socket
 import struct
 import sys
 import tempfile
@@ -39,6 +40,23 @@ def socket_path(port):
     if info.st_uid != os.getuid() or info.st_mode & 0o077:
         raise PermissionError("~/.glide must be private (0700)")
     return directory / f"control-{port}.sock"
+
+
+def sweep_sockets(directory: Path) -> int:
+    """Remove control sockets no process answers on. A brain that is killed
+    leaves its own behind; they had piled up to over a hundred."""
+    gone = 0
+    for path in directory.glob("control-*.sock"):
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            s.settimeout(0.2)
+            try:
+                s.connect(str(path))
+            except ConnectionRefusedError:
+                path.unlink(missing_ok=True)
+                gone += 1
+            except OSError:
+                pass  # busy or already gone: leave it
+    return gone
 
 
 class Hub:
@@ -182,6 +200,7 @@ async def serve(host, port, cfg):
         if sys.platform == "win32":
             control = await _start_windows_control(hub, path)
         else:
+            await asyncio.to_thread(sweep_sockets, path.parent)
             control = await asyncio.start_unix_server(hub.control, path)
         async with control:
             warm = _keep_local_model_warm(cfg)

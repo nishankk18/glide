@@ -51,7 +51,7 @@
 
 ## 🤔 Why Glide
 
-| 0 | 0 | 4 | 10+ | 2,169 |
+| 0 | 0 | 4 | 10+ | 2,216 |
 | :---: | :---: | :---: | :---: | :---: |
 | telemetry | vendor SDKs | input modes | model providers | automated tests passing |
 
@@ -211,7 +211,9 @@ New in this release:
 | **Named elements on the whole screen** | The app in front has its buttons and fields listed by name each turn, not only in Private mode, so a model writes `type #1 "Jev"` and `press #2` instead of guessing pixels. |
 | **Local models that finish the job** | For Ollama, LM Studio and vLLM: a one-word "is it finished?" check, planning from the element list without re-reading the screenshot, tolerance for copied syntax (`click 10 20 [left]`), and a plain message when the server is not running. On a 24 GB M4 Pro, `bonsai-2:27b` completed 12 of 12 native-app tasks (6 to 15 s each) and 4 of 4 real link clicks in Chrome (15 s each); `qwen2.5vl:7b` is faster and unreliable. |
 | **Web forms** | A page's own fields and buttons are listed ahead of the browser's tabs and toolbar, and `type #N` writes into that exact field (it used to write into whichever field had focus). A page's buttons, links and fields that are scrolled out of view are listed too, so they are pressed by name with no scrolling. Checked on test pages in Chrome: a link, two fields and Save, a checkbox, and a link far below the fold, each in 14 to 25 s with a local model. |
-| **Named requests run instantly** | "click the Learn more link" or "type Alex in the Name field and Pune in the City field, then press Save" need no model: when each name matches exactly one listed element, Glide runs them at once through the same safety gate. Measured at about 1.5 s for a web form, against 17 s through a local model. Anything unclear still goes to the model. |
+| **Everyday requests need no model** | "go back", "close this tab", "save", "go to github.com", "search YouTube for gliders", "open Notes" and "type Alex in the Name field, then press Save" run at once: about 0.06 seconds for a shortcut and 0.6 for a web form. On a list of 166 everyday requests, 130 now run this way (35 before). Anything unclear still goes to the model. |
+| **Done means done** | Background shortcuts run through the app's own menu, and a new request always means the app in front. Before, "minimize this window" could be sent to an app that had already quit and still be reported as done. |
+| **Local model, twice as fast** | A model on your Mac gets short instructions written for it and one quick finished check. A Wikipedia search takes 7.5 seconds instead of 33, and a two-step task in an app 7 instead of 17 (M4 Pro, bonsai-2:27b). |
 | **System prompts do not stop it** | While a macOS password or permission prompt is in front, Glide keeps working in the app behind it and never acts in the prompt: that stays yours to answer. Checked with a Software Update password prompt on screen. |
 | **Local model stays loaded** | With an Ollama model, Glide loads it when it starts and keeps it loaded, so a request after a pause no longer waits 15 to 20 seconds for a reload. It also reads its instructions into the model at start, which takes the first request from 27 seconds to 12. This holds the model in memory while Glide runs. |
 | **Guards for weak models** | A repeated `#N` that now names a different element is refused, and a pixel click from a turn that had no screenshot never runs. |
@@ -220,7 +222,7 @@ New in this release:
 | **A glider for a cursor** | The companion is a paper glider whose nose is the pointer tip, in the overlay, the menu bar and the app icon. |
 | **Its own look** | Ink on paper with a dot-grid stage and a glide path. Teal is kept for the companion and what it is doing right now; buttons, switches and finished steps are ink. Settings follows your Mac's accent colour. Contrast tests pass in light and dark. |
 | **A tutorial** | [docs/TUTORIAL.md](docs/TUTORIAL.md): install, first run, modes, voice, safety and troubleshooting. |
-| **Tests for all of it** | 1,797 Python and 372 Swift tests, all passing. |
+| **Tests for all of it** | 1,839 Python and 377 Swift tests, all passing. |
 
 ## How it works
 

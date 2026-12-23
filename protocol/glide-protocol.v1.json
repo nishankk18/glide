@@ -366,6 +366,7 @@
         "seq": {"type": "integer", "minimum": 0},
         "frame_seq": {"type": "integer", "minimum": 0},
         "mode": {"enum": ["dry-run", "background", "drive", "guide"]},
+        "asked": {"type": "boolean", "description": "Only with an `open` line the user asked for in so many words (an instant command, never a model's line): the client brings the app to the front in every mode, and may open an https address."},
         "target": {"type": "object", "required": ["x", "y"], "additionalProperties": false,
                    "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "display": {"$ref": "#/$defs/DisplayId"}}},
         "element": {"type": "object", "required": ["table", "n"], "additionalProperties": false,

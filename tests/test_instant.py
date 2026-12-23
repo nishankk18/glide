@@ -72,8 +72,11 @@ def test_grammar_matches(text, kind, extra):
     [
         "find the cheapest flight to Lisbon",
         "open settings and turn on dark mode",
-        "open a new tab",
         "open the file in Preview",
+        "open the page I had open yesterday",
+        "delete that",
+        "send it",
+        "buy it now",
         "type a reply to Anna",
         "type thanks, see you then",
         "press the blue button",
@@ -547,3 +550,137 @@ def test_instant_commands_said_in_one_breath_run_in_order():
     assert match_sequence("minimize Safari", front="Claude", platform="macos") is None
     assert match_sequence("Scroll down. Email this page to Sam.", platform="macos") is None
     assert match_sequence("minimize Claude", front="Claude", platform="windows") is None
+
+
+def _lines(text, front=None, platform="macos"):
+    i = instant.match(text, platform=platform, front=front) or instant.match_sequence(
+        text, platform=platform, front=front
+    )
+    return instant.plan(i, 1000, 800, (500, 400)) if i else None
+
+
+@pytest.mark.parametrize(
+    "text,front,lines",
+    [
+        ("okay, go back for me", None, ["press cmd+["]),
+        ("Could you close this tab, please?", None, ["press cmd+w"]),
+        ("reopen the closed tab", None, ["press cmd+shift+t"]),
+        ("copy everything", None, ["press cmd+a", "press cmd+c"]),
+        ("go to the third tab", "Google Chrome", ["press cmd+3"]),
+        ("go to the third tab", "Notes", None),  # not a browser: the model looks
+        ("close the window", "Preview", ["press cmd+w"]),
+        ("close the window", "Safari", None),  # cmd+w there closes one tab only
+        ("hide Notes", "Notes", ["press cmd+h"]),
+        ("make it bigger", "Safari", ["press cmd+="]),
+        ("make it bigger", "Keynote", None),  # "it" may be a picture
+        ("switch to the next tab", None, ["press control+tab"]),
+        ("scroll to the bottom", None, ["scroll 500 400 0 40800"]),
+        ("find pricing on this page", None, ["press cmd+f", 'type "pricing"']),
+        ("type hello and press enter", None, ['type "hello"', "press return"]),
+        ("launch Calculator", None, ['open "Calculator"']),
+        ("open up Finder", None, ['open "Finder"']),
+        ("reload and scroll down", None, ["press cmd+r", "scroll 500 400 0 360"]),
+        ("open Safari and scroll down", None, None),  # Safari is not up yet when the scroll would land
+        ("type see you now", None, ['type "see you now"']),  # "now" is text here, not filler
+        ("type ok google", None, ['type "ok google"']),
+    ],
+)
+def test_everyday_requests_on_a_mac(text, front, lines):
+    assert _lines(text, front) == lines
+
+
+@pytest.mark.parametrize(
+    "text,url",
+    [
+        ("go to github.com", "https://github.com"),
+        ("open GitHub dot com", "https://github.com"),
+        ("open github.com/nishankk18/glide", "https://github.com/nishankk18/glide"),
+        ("google how tall is Mount Everest", "https://www.google.com/search?q=how+tall+is+Mount+Everest"),
+        ("search youtube for a & b", "https://www.youtube.com/results?search_query=a+%26+b"),
+        ("look up gliders on wikipedia", "https://en.wikipedia.org/w/index.php?search=gliders"),
+        ("open report.pdf", None),
+        ("open notes.app", None),
+        ("open user@github.com", None),
+        ("go to github.com:8080", None),
+        ("google " + "x" * 300, None),
+    ],
+)
+def test_web_addresses_come_only_from_the_users_words(text, url):
+    assert instant.web_url(text) == url
+
+
+def test_gate_asked_lines():
+    from glide.commands import parse_line
+    from glide.safety.gate import SafetyGate
+
+    def verdict(line, asked, held=()):
+        g = SafetyGate(None, platform="macos")
+        g.asked = frozenset(asked)
+        return asyncio.run(g.assess(parse_line(line, width=1000, height=800), held=held))
+
+    v = verdict("press cmd+w", ["press cmd+w"])
+    assert v.action == "allow" and v.backend == "asked"
+    assert verdict("press cmd+w", []).backend != "asked"  # a model's line is judged as before
+    assert verdict("press cmd+q", ["press cmd+q"]).backend != "asked"
+    # Deletes, sends and Return ask even when the words were the user's own.
+    assert verdict("press cmd+delete", ["press cmd+delete"]).action == "confirm"
+    assert verdict("press cmd+return", ["press cmd+return"]).action == "confirm"
+    assert verdict("press return", ["press return"]).action == "confirm"
+    # A held key would turn it into another shortcut.
+    assert verdict("press cmd+w", ["press cmd+w"], held={"shift"}).backend != "asked"
+
+
+def test_asked_open_is_marked_and_a_name_that_is_no_app_goes_to_the_model(monkeypatch):
+    async def run():
+        async with client(mode="background") as (ws, s):
+            await send(ws, "input.text.append", text="go to github.com")
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"] == 'open "https://github.com"' and c["asked"] is True
+            await ack(ws, c)
+            await asyncio.wait_for(s.job, 1)
+            # The same request from an MCP client is not the user's own words.
+            await s.call("run_task", text="go to github.com")
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert "asked" not in c
+            await ack(ws, c, ok=False, error="open_not_found")
+            await asyncio.wait_for(s.job, 1)
+            planned = []
+
+            async def plan(b, t):
+                planned.append(t.title)
+                s.tasks.done(t.id)
+
+            monkeypatch.setattr(s, "plan", plan)
+            monkeypatch.setattr(s, "brain", _keep_instant_brain(s.brain))
+            monkeypatch.setattr("glide.server.session.scripted", lambda spec: False)
+            await send(ws, "input.text.append", text="show me my inbox")
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"] == 'open "inbox"'
+            await ack(ws, c, ok=False, error="open_not_found")
+            await asyncio.wait_for(s.job, 2)
+            assert planned == ["show me my inbox"]
+
+    asyncio.run(run())
+
+
+def _keep_instant_brain(real):
+    return lambda *a, planning=False, **k: object() if planning else real(*a, **k)
+
+
+def test_what_to_type_is_told_from_how_it_was_said():
+    from glide.instant import match_elements
+
+    terms = dict(n=8, role="AXLink", title="Terms and Conditions", x=10, y=200, w=60, h=14)
+    signin = dict(n=9, role="AXButton", title="Continue to sign in", x=10, y=230, w=60, h=14)
+    search = dict(n=10, role="AXTextField", title="Search", x=10, y=250, w=60, h=14)
+    go = dict(n=11, role="AXButton", title="Search", x=80, y=250, w=60, h=14)
+    t = _table(NAME, CITY, terms, signin, search, go)
+    assert match_elements("put the word warmup in the search box", t) == ['type #10 "warmup"']
+    assert match_elements('type "the end" in the Name field', t) == ['type #1 "the end"']
+    assert match_elements("type a reply to Anna in the Name field", t) is None
+    assert match_elements("put my address in the City field", t) is None
+    assert match_elements("press Terms and Conditions", t) == ["press #8"]
+    assert match_elements("click sign in", t) == ["press #9"]
+    assert match_elements("search for gliders", t) == ['type #10 "gliders"', "press #11"]
+    assert match_elements("search for gliders and open the first one", t) is None
+    assert match_elements("search for gliders", _table(NAME)) is None

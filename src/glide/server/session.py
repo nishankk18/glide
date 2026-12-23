@@ -3,6 +3,7 @@
 import asyncio
 import json
 import math
+import re
 import struct
 import sys
 import time
@@ -757,10 +758,13 @@ class Session:
         # A task re-activated from the list or sent to a named provider is
         # always planned by the model.
         if key is None and provider is None:
-            intent = instant.match(text, last_scroll=self.last_scroll, now=self.clock.now(), platform=self.platform)
+            front = self.state.get("frontmost_app")
+            intent = instant.match(
+                text, last_scroll=self.last_scroll, now=self.clock.now(), platform=self.platform, front=front
+            )
             if intent is None:
                 # "Minimize. Scroll down." or "minimize <the app in front>".
-                intent = instant.match_sequence(text, front=self.state.get("frontmost_app"), platform=self.platform)
+                intent = instant.match_sequence(text, front=front, platform=self.platform)
             if intent is None and not self.local and (mode or self.mode) in ("background", "drive", "dry-run"):
                 # Named presses and typing ("click the Learn more link") on the
                 # elements the app listed: no model, same gate.
@@ -873,6 +877,25 @@ class Session:
         self.job = asyncio.create_task(self.run_instant(t, intent, decider))
         return self.describe(t)
 
+    async def plan_instead(self, t) -> bool:
+        """An instant `open` found nothing to open: press the one control of
+        that name in the app, else let the model plan the request. False when
+        there is no model to plan with (the not-found message is shown)."""
+        named = instant.match_elements(
+            re.sub(r"^\W*\w+(\s+(up|to|me|back to))*\s+", "press ", t.title), self.elements.latest
+        )
+        if named:
+            await self.run_instant(t, instant.Intent("lines", text="\n".join(named)))
+            return True
+        if scripted(self.cfg.provider):
+            return False
+        try:
+            b = self.brain(planning=True)
+        except Exception:
+            return False
+        await self.plan(b, t)
+        return True
+
     def pointer_px(self, frame):
         """The pointer sent with this request (push to talk), in `frame`
         pixels, or None: typed text carries none, so its scrolls land at the
@@ -891,8 +914,19 @@ class Session:
                     raise instant.InstantError("No screen frame yet: Glide needs Screen Recording to act.")
                 lines = instant.plan(intent, frame.width, frame.height, self.pointer_px(frame))
                 b = self.brain(decider=decider, model=NoModel())
+                if t.id in self.user_tasks:
+                    # Only words the user typed or spoke in the app: a request from
+                    # an MCP client or the Live model is judged like a model's line.
+                    b.gate.asked = b.executor.asked = frozenset(lines)
                 await self.publish_tasks()
                 await b.raw(lines)
+                if intent.kind == "open" and any(
+                    str(m.extra.get("error") or "").startswith("open_not_found") for m in b.timings
+                ):
+                    # "go to billing", "show me my inbox": no app by that name.
+                    # Nothing ran, so it is an ordinary request after all.
+                    if await self.plan_instead(t):
+                        return
             failed = [m for m in b.timings if m.extra.get("error") or m.extra.get("verdict") == "deny"]
             self.tasks.note("instant: " + "; ".join(b.confirmed), t.id)
             if failed or len(b.timings) < len(lines):

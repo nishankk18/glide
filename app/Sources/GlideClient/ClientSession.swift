@@ -143,6 +143,7 @@ public final class ClientSession {
     var queue: [WireCommand] = []
     var inFlight: WireCommand?
     let work = DispatchQueue(label: "glide.exec")
+    var actingTask: String?  // the task the commands now belong to
     let axWork = DispatchQueue(label: "glide.ax")
     public private(set) var live: LiveState?
     lazy var voice = VoicePlayer()
@@ -660,6 +661,12 @@ public final class ClientSession {
             if let s = try? env.payload(SayEvent.self) { say(s.text) }
         case EventType.taskUpdated:
             if let t = try? env.payload(TaskUpdated.self) {
+                if t.state == "active", t.task_id != actingTask {
+                    actingTask = t.task_id
+                    // On the executor's queue, so it lands before the new task's first command.
+                    let executor = self.executor
+                    work.async { executor.beginTask() }
+                }
                 if t.state == "done", overlay?.model.state != .error { overlay?.model.set(state: .done) }
                 events.task(t)
             }
@@ -961,7 +968,7 @@ public final class ClientSession {
         work.async { [weak self] in
             // Stopped while this waited on the queue: post nothing.
             guard let self, self.generation == ticket else { return }
-            let out = backend.execute(command, mapping: mapping)
+            let out = backend.execute(command, mapping: mapping, asked: cmd.asked == true)
             DispatchQueue.main.async {
                 guard self.generation == ticket else { return }
                 self.finish(cmd, out)

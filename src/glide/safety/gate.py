@@ -214,6 +214,16 @@ WINDOWS_SAFE_COMBOS = [{"control", key} for key in ("l", "t", "f", "c", "a", "z"
     {"control", "shift", "tab"},
     {"control", "shift", "t"},
 ]
+# Shortcuts the user can ask for by name ("close this tab", "save"): when the
+# line is literally what they said (SafetyGate.asked), nobody is asked again.
+# None sends, deletes or buys; rule_check (deletes, sends) still runs first.
+ASKED_COMBOS = [
+    frozenset(c.split("+"))
+    for c in (
+        "cmd+w cmd+n cmd+m cmd+h control+cmd+f cmd+shift+z cmd+v cmd+x cmd+s cmd+p cmd+0 cmd+, cmd+b cmd+i cmd+u "
+        "cmd+d cmd+y cmd+1 cmd+2 cmd+3 cmd+4 cmd+5 cmd+6 cmd+7 cmd+8 cmd+9"
+    ).split()
+]
 CHECK_VERBS = {"click", "double", "drag", "type", "press", "el_press", "el_type", "open"}
 # Element commands are gated like the pixel commands they replace: `press #N`
 # like a click (always risk-checked, with the element's role and name in the
@@ -381,6 +391,7 @@ class SafetyGate:
         fast_path: bool = True,
     ):
         self.fast_path = fast_path
+        self.asked: frozenset[str] = frozenset()  # raw lines of an instant command (user_asked)
         # The client's OS (session.create); None: the brain's own OS.
         self.platform = resolve_platform(platform)
         self.decider = decider
@@ -542,6 +553,13 @@ class SafetyGate:
         what = element_describe(el)
         return f"focuses {what}" if cmd.verb == "el_press" else f"one line into {what}"
 
+    def user_asked(self, cmd: Command, held: Iterable[str] = ()) -> bool:
+        """A line of an instant command: the user's own words, turned into
+        this line by fixed rules, with no model and no app text involved."""
+        if cmd.raw not in self.asked or self.held_keys(held) or self.mouse_held(held):
+            return False
+        return cmd.verb == "open" or (cmd.verb == "press" and self.keys_down(cmd) in ASKED_COMBOS)
+
     async def risk(
         self, cmd: Command, frame: Frame | None, context: str, under: str = "", targets: Sequence[dict] = ()
     ) -> tuple[float | None, float, str]:
@@ -615,6 +633,8 @@ class SafetyGate:
         v = self.rule_check(cmd, held)
         if v is not None and v.action == "deny":
             return v
+        if v is None and self.user_asked(cmd, held):
+            return Verdict("allow", "you asked for exactly this", None, 0.0, "asked", fast=True)
         if v is None and self.needs_risk_check(cmd, held):
             why = self.fast_allow(cmd, held)
             if why is not None:

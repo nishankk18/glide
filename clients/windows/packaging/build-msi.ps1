@@ -19,7 +19,7 @@
 param(
   [Parameter(Mandatory = $true)] [string] $PythonUrl,
   [Parameter(Mandatory = $true)] [ValidatePattern('^[0-9a-fA-F]{64}$')] [string] $PythonSha256,
-  [string] $Version = "0.2.3",
+  [string] $Version = "0.3.0",
   [string] $WixVersion = "5.0.2"
 )
 

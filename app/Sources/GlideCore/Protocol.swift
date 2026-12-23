@@ -507,6 +507,9 @@ public struct WireCommand: Codable, Equatable, Sendable {
     /// Newest frame seq the model had seen when it wrote this line.
     public var frame_seq: UInt32?
     public var element: ElementRef?
+    /// An `open` line in the user's own words (never a model's): bring the
+    /// app forward in every mode, and an https address may open.
+    public var asked: Bool?
     public init(cmdID: String, line: String, frameSeq: UInt32? = nil, mode: String? = nil, element: ElementRef? = nil) {
         self.cmd_id = cmdID
         self.line = line
@@ -618,7 +621,7 @@ public struct ErrorEvent: Codable, Equatable, Sendable {
 }
 
 public enum Glide {
-    public static let version = "0.2.3"
+    public static let version = "0.3.0"
     public static let clientName = "Glide.app/0.2"
     /// Value put in kCGEventSourceUserData on every event Glide posts, so the
     /// listen-only tap can tell agent input from user input. Same as the Python core.

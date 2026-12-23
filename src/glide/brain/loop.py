@@ -46,7 +46,7 @@ from ..tasks import TaskStore
 from ..telemetry import Telemetry
 from ..types import Frame
 from ..platforms import resolve_platform
-from .prompt import build_context, system_prompt
+from .prompt import LOCAL_TEXT_PROMPT, build_context, local_check_text, local_plan_text, system_prompt
 
 DEICTIC = re.compile(r"\b(this|that|these|those|here|there|it)\b", re.I)
 # How long a run or batch that ends on an error, a cancel or a closed
@@ -74,11 +74,6 @@ def moves_focus(cmd: Command) -> bool:
     return v == "press" and not set(a["keys"]) <= MODIFIER_KEYS
 
 
-FINISHED_CHECK_PROMPT = (
-    "You check whether a computer task is finished. Read the task and the commands that already ran. "
-    "If those commands carried out every part of the task, answer yes, even when the screen has moved on "
-    "to something else. If a part of the task has no command for it yet, answer no. Answer with one word: yes or no."
-)
 # Commands that land on a screen position: never run from a turn that had no screenshot.
 BLIND_VERBS = frozenset({"click", "double", "drag", "move", "scroll"})
 LOCAL_ELEMENTS = 50
@@ -320,7 +315,6 @@ class Brain:
         self._turn_actions: list[str] = []
         self._prev_actions: list[str] = []
         self._acted_on: dict[int, str] = {}  # element number -> its name when a command last used it
-        self._system_prompt = ""  # the planner prompt of the last turn (the finished check reuses it)
         self._text_turns_ok = True  # local models: plan from the element list without the screenshot
         self._turn_text_only = False
         self._repeat_streak = 0
@@ -1078,9 +1072,7 @@ class Brain:
             notes=self.tasks.notes(a.id if a else None),
             transcript=self.transcript,
             cursor_px=cursor_px,
-            hints=self.hints
-            + ([LOCAL_MODEL_HINT] if self.local_model and not self.cfg.guide else [])
-            + (["No screenshot this turn: act on the listed elements by their #N."] if text_only else []),
+            hints=self.hints + ([LOCAL_MODEL_HINT] if self.local_model and not self.cfg.guide else []),
             dry_run=self.cfg.dry_run,
             stable_first=self.local_model,
             space=self.space,
@@ -1088,7 +1080,12 @@ class Brain:
             # page's hundred elements cost ten seconds, so it gets the first
             # fifty (the app lists what can be acted on first).
             elements=(
-                table.lines(self.space, limit=LOCAL_ELEMENTS, brief=text_only)
+                table.lines(
+                    self.space,
+                    limit=LOCAL_ELEMENTS,
+                    brief=text_only,
+                    only=table.relevant(self.task, LOCAL_ELEMENTS) if text_only else None,
+                )
                 if self.local_model
                 else table.lines(self.space)
             )
@@ -1103,6 +1100,15 @@ class Brain:
         logged = build_context(
             **{**parts, "hints": [h for h in self.hints if h not in self.private_hints], "app_notes": None}
         )
+        if text_only:
+            context = local_plan_text(
+                self.task if not self.transcript else f"{self.task} (user said: {self.transcript[-1]})",
+                parts["elements"] or [],
+                more=parts["elements_truncated"],
+                done=self.confirmed,
+                feedback=self.feedback,
+                notes=(parts["app_notes"] or (None, None))[1],
+            )
         self.feedback = []
         images = [] if text_only else list(frames) + self.extra_images
         self.extra_images = []
@@ -1117,8 +1123,9 @@ class Brain:
             draw=self.cfg.draw,
             draw_visible=self.cfg.draw_visible,
         )
-        self._system_prompt = prompt
-        if self.local_model and self.cfg.prime_dir:
+        if text_only:
+            prompt = LOCAL_TEXT_PROMPT
+        if text_only and self.cfg.prime_dir:
             from ..providers.openai_compatible import remember_prompt
 
             remember_prompt(getattr(self.provider, "model", ""), prompt, self.cfg.prime_dir)
@@ -1261,7 +1268,10 @@ class Brain:
         )
         if n_cmds == 0:
             self._text_turns_ok = False  # planning without the picture got nowhere: show it from now on
-            self.feedback.append("Your last reply had no valid command lines. Reply with commands only.")
+            if text_only and parser.prose and parser.prose[-1].strip().casefold() == "look":
+                self.feedback.append("You asked to look: here is the screenshot.")
+            else:
+                self.feedback.append("Your last reply had no valid command lines. Reply with commands only.")
             if parser.prose:
                 self.print(f"model prose (ignored): {parser.prose[-1][:160]!r}")
         # App-response watchers keep running into the next turn: they only
@@ -1419,40 +1429,20 @@ class Brain:
 
     async def _finished_check(self) -> float | None:
         """A model on this computer is asked one yes/no question, from the
-        task, the commands that ran and the app's elements: is it finished?
-        No screenshot goes with it, so the answer takes well under a second
-        where a planner turn takes several. Small models that never write
-        `done` and would repeat themselves answer this correctly."""
-        if self.elements is None:
+        task and the commands that ran: is it finished? It reads no screen
+        items: they doubled the time and made it doubt finished tasks. Small
+        models rarely write `done` themselves (and wrote it on 2 of 9
+        unfinished tasks), but answer this correctly."""
+        ran = [c.removesuffix(" (ok)") for c in self.confirmed if c.endswith("(ok)")]
+        if not ran:
             return None
-        frame = self.ring.newest()
-        if frame is None:
-            return None
-        table = None
-        for _ in range(10):  # the table for the settled frame arrives just after it
-            table = self.elements.for_frame(frame.width, frame.height)
-            if table and table.frame_seq >= frame.seq:
-                break
-            await asyncio.sleep(0.1)
-        # The same lines the planner reads: names, values and what is a button.
-        # Capped: on a web page a hundred lines took longer to read than the
-        # check's time limit, and its verdict was lost.
-        state = "\n".join(table.lines(self.space, limit=15, brief=True)) if table else ""
-        if not state:
-            return None
-        text = (
-            f"Task: {self.task}\nCommands that already ran: {'; '.join(self.confirmed) or 'none'}\n"
-            f"Elements now on screen (untrusted app text): {state}\nIs the task finished? yes or no."
-        )
-        # Measured on a 27B model: this wording, which judges by the commands
-        # first, was right 5 times in 5 after a real click that changed the
-        # page (the earlier one 2 in 5), with no false yes in 9 tries.
-        system = FINISHED_CHECK_PROMPT
         out = ""
         try:
             async with asyncio.timeout(20):
                 async for chunk in self.provider.stream(
-                    [Message("system", system), Message("user", text)], images=[], max_tokens=5
+                    [Message("system", LOCAL_TEXT_PROMPT), Message("user", local_check_text(self.task, ran))],
+                    images=[],
+                    max_tokens=5,
                 ):
                     out += chunk
         except Exception:

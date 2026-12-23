@@ -397,7 +397,7 @@ async def run_task(monkeypatch, script):
     async with client(decider="fake") as (ws, s):
         await send(ws, "ax.elements", **payload(FIELD, SEARCH, SEND))
         await asyncio.sleep(0.05)
-        await send(ws, "input.text.append", text="Search for Jev")
+        await send(ws, "input.text.append", text="run a search about Jev")
         async with asyncio.timeout(5):
             while True:
                 event = json.loads(await ws.recv())

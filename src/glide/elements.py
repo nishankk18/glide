@@ -16,6 +16,7 @@ screenshot does not show reaches a model through the table.
 from __future__ import annotations
 
 import asyncio
+import re
 import time
 import unicodedata
 from dataclasses import dataclass, field
@@ -69,6 +70,23 @@ def _int(v: Any) -> int | None:
     return v if type(v) is int and -(2**31) <= v < 2**31 else None
 
 
+_FIELD_ROLES = frozenset({"textfield", "textarea", "searchfield", "combobox"})
+_FINISH_NAMES = frozenset({"search", "go", "ok", "save", "submit", "next", "continue", "done", "open", "close", "send"})
+_COMMON_WORDS = frozenset(
+    "the and then for with that this from into onto your you are can could please press click open find type".split()
+)
+
+
+def _words(text: str) -> set[str]:
+    """Words worth matching, plural and tense dropped ("links" meets "link")."""
+    found = re.findall(r"\w+", text.casefold())
+    return {
+        re.sub(r"(?<=\w{3})(?:ing|ed|es|s)$", "", w)
+        for w in found
+        if w not in _COMMON_WORDS and (len(w) > 2 or w.isdigit())
+    }
+
+
 @dataclass
 class ElementTable:
     table: str  # the client's id for this table; element commands carry it back
@@ -88,7 +106,28 @@ class ElementTable:
     def fits(self, width: int, height: int) -> bool:
         return (self.width, self.height) == (width, height)
 
-    def lines(self, space: str = "pixels", limit: int = MAX_ELEMENTS, brief: bool = False) -> list[str]:
+    def relevant(self, task: str, limit: int) -> set[int] | None:
+        """The numbers of the `limit` elements that matter most for `task`:
+        those sharing its words, then fields and the buttons that finish a
+        form, then the client's own order. None when everything fits."""
+        if len(self.elements) <= limit:
+            return None
+        want = _words(task)
+
+        def score(item: tuple[int, dict]) -> tuple[int, int]:
+            order, el = item
+            shared = len(want & _words(f"{element_name(el) or ''} {el.get('value') or ''}"))
+            role, name = element_role(el), (element_name(el) or "").casefold()
+            useful = role in _FIELD_ROLES or (role == "button" and name in _FINISH_NAMES)
+            return -(3 * shared + (2 if useful else 0)), order
+
+        ranked = sorted(enumerate(self.elements.values()), key=score)
+        numbers = list(self.elements)
+        return {numbers[order] for order, _ in ranked[:limit]}
+
+    def lines(
+        self, space: str = "pixels", limit: int = MAX_ELEMENTS, brief: bool = False, only: set[int] | None = None
+    ) -> list[str]:
         """Compact prompt lines: `#2 button "Search" @734,144`.
 
         The point is the element's centre in the coordinate space the model
@@ -100,7 +139,8 @@ class ElementTable:
         """
         out = []
         named: set[str] = set()
-        for n, el in list(self.elements.items())[:limit]:
+        chosen = [(n, el) for n, el in self.elements.items() if only is None or n in only]
+        for n, el in chosen[:limit]:
             if brief:
                 role, text = element_role(el), element_name(el) or el.get("value") or ""
                 if role == "statictext" and text in named:

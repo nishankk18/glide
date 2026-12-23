@@ -48,6 +48,73 @@ import Testing
         #expect(opens.calls.count == 2)
     }
 
+    /// "open Notes" in the user's own words comes forward in Background too;
+    /// an https address opens only for such a line, never for a model's.
+    @Test func whatTheUserAskedForComesForward() {
+        let opens = Opens()
+        let e = executor(.background, opens: opens)
+        #expect(e.execute(.open(target: "Safari"), mapping: nil, asked: true).ok)
+        let site = Command.open(target: "https://github.com/a?q=b+c")
+        #expect(e.execute(site, mapping: nil).error == "open_not_found")
+        #expect(e.execute(site, mapping: nil, asked: true).observed["open"] == "site")
+        #expect(opens.calls.map(\.1) == [true, true])
+        for bad in ["http://github.com", "https://user:pw@github.com", "https://localhost", "https://a.com:81", "file:///etc"] {
+            #expect(OpenTarget.site(bad) == nil)
+        }
+        #expect(executor(.background, target: "Safari", opens: opens).execute(site, mapping: nil, asked: true).error == "off_target_app")
+    }
+
+    /// Shortcuts went to the app the last request used, even one that had quit,
+    /// and still came back as done.
+    @Test func aNewRequestIsAboutTheAppInFront() {
+        let opens = Opens()
+        let e = executor(.background, opens: opens)
+        var alive: Set<pid_t> = [4242]
+        e.isRunning = { alive.contains($0) }
+        e.runningPID = { _ in 4242 }
+        #expect(e.execute(.open(target: "Safari"), mapping: nil).ok && e.targetPID(at: nil) == 4242)
+        alive = []
+        #expect(e.targetPID(at: nil) != 4242)  // it quit: never post there
+        alive = [4242]
+        e.beginTask()
+        #expect(e.lastPID == nil && e.targetPID(at: nil) != 4242)
+    }
+
+    @Test func aShortcutRunsThroughTheAppsMenu() {
+        let e = executor(.background, opens: Opens())
+        e.runningPID = { _ in 4242 }
+        e.isRunning = { _ in true }
+        #expect(e.execute(.open(target: "Safari"), mapping: nil).ok)
+        var ran: [[String]] = []
+        e.runShortcut = { keys, _ in ran.append(keys); return "ax-menu" }
+        let out = e.execute(.press(keys: ["cmd", "m"]), mapping: nil)
+        #expect(out.ok && out.via == "ax-menu" && e.postedCount == 0 && ran == [["cmd", "m"]])
+    }
+
+    @Test func menuItemsMatchTheirShortcut() {
+        func m(_ keys: [String], _ c: String, _ mods: Int) -> Bool { MenuShortcut.matches(keys, .init(char: c, modifiers: mods)) }
+        #expect(m(["cmd", "m"], "M", 0))
+        #expect(!m(["cmd", "m"], "M", 2))  // Option: Minimize All
+        #expect(!m(["cmd", "m"], "M", 8))  // no Command
+        #expect(m(["cmd", "shift", "t"], "T", 1) && !m(["cmd", "t"], "T", 1))
+        #expect(m(["control", "cmd", "f"], "F", 4))
+        #expect(m(["cmd", "="], "+", 0) && m(["cmd", "="], "+", 1) && m(["cmd", "="], "=", 0))
+        #expect(!m(["option", "delete"], "D", 2) && !m(["cmd", "left"], "L", 0))
+    }
+
+    @Test func spokenAppNamesFindTheApp() {
+        let apps = ["Google Chrome.app", "FaceTime.app", "Visual Studio Code.app", "Notes.app", "Adobe Reader.app", "Foxit Reader.app"]
+        func find(_ n: String) -> OpenTarget? {
+            OpenTarget.resolve(n, home: "/h", isFolder: { _ in false }, list: { $0 == "/Applications" ? apps : $0 == "/System/Applications" ? ["System Settings.app"] : [] })
+        }
+        #expect(find("chrome") == .app(path: "/Applications/Google Chrome.app"))
+        #expect(find("face time") == .app(path: "/Applications/FaceTime.app"))
+        #expect(find("vs code") == .app(path: "/Applications/Visual Studio Code.app"))
+        #expect(find("settings") == .app(path: "/System/Applications/System Settings.app"))
+        #expect(find("reader") == nil)  // two apps fit: do not guess
+        #expect(find("note") == nil)
+    }
+
     /// Background mode stopped on step 1 with `no_target_app`: `open "Safari"`
     /// opened it without bringing it forward, and the next key had nowhere to
     /// go. The app just opened now receives keys and typing.
@@ -55,6 +122,7 @@ import Testing
         let opens = Opens()
         let e = executor(.background, opens: opens)
         e.runningPID = { $0 == "/Applications/Safari.app" ? 4242 : nil }
+        e.isRunning = { _ in true }
         #expect(e.lastPID == nil)
         #expect(e.execute(.open(target: "Safari"), mapping: nil).ok)
         #expect(e.lastPID == 4242 && e.targetPID(at: nil) == 4242)
