@@ -22,13 +22,14 @@ from ..audio.local_speech import LocalSpeechError
 from ..audio.stt import AudioTooLong, MissingSTTKey, make_stt, voice_stays_local
 from ..audio.utterance import clean_transcript, heard_speech, is_stop
 from ..brain import BrainConfig
+from ..brain.loop import same_app
 from ..brain.prompt import BACKGROUND_HINT
-from ..commands import PIXELS
+from ..commands import PIXELS, quote
 from ..config import split_spec
 from ..platforms import PLATFORMS, resolve_platform  # `platform` in session.create (platforms.py)
 from ..capture.ring import FrameRing
 from ..clock import SessionClock
-from ..commands import MAX_TYPE_CHARS, quote
+from ..commands import MAX_TYPE_CHARS
 from ..decide import Question, get_decider
 from ..providers import get_provider
 from ..redact import redact
@@ -800,11 +801,46 @@ class Session:
                 raise ValueError("waiting for a fresh frame")
             self.fresh_after = None
 
+    async def enter_named_app(self, b, t) -> None:
+        """A request that names its app starts there. It used to start in
+        whatever was in front: "search for invoice in FixtureApp" typed into
+        the chat the user was in, and pressed Return."""
+        name = instant.named_app(t.title)
+        front = self.state.get("frontmost_app")
+        if (
+            not name
+            or self.local
+            or self.target_app
+            or self.mode not in ("background", "drive")
+            or resolve_platform(self.platform) != "macos"
+            or (front and same_app(name, front))
+        ):
+            return
+        line = f"open {quote(name)}"
+        opener = self.brain(model=NoModel())
+        if t.id in self.user_tasks:
+            opener.gate.asked = opener.executor.asked = frozenset([line])
+        before = self.elements.latest
+        await opener.raw([line])
+        if (
+            not opener.timings
+            or opener.timings[0].extra.get("error")
+            or opener.timings[0].extra.get("verdict") == "deny"
+        ):
+            return  # no such app ("in Paris"): plan on the screen as it is
+        b.confirmed.append(f"{line} (ok)")
+        try:  # its controls, not those of the app that was in front
+            async with asyncio.timeout(4):
+                await self.elements.next_table(before)
+        except TimeoutError:
+            self.elements.clear()  # better no list than another app's
+
     async def plan(self, b, t):
         try:
             await self.publish_tasks()
             await self.label("Thinking")
             async with asyncio.timeout(self.cfg.max_seconds):
+                await self.enter_named_app(b, t)
                 await self.fresh()
                 self.planning = b
                 try:

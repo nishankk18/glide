@@ -552,3 +552,31 @@ def test_sockets_of_dead_brains_are_removed_and_live_ones_kept():
             s.listen()
             assert sweep_sockets(Path(d)) == 1
             assert live.exists() and not dead.exists()
+
+
+def test_a_task_that_names_an_app_starts_in_that_app(monkeypatch, tmp_path):
+    """It used to act in whatever was in front, here a chat."""
+    chat = dict(n=1, role="AXTextArea", title="Prompt", x=5, y=5, w=60, h=20)
+    planner = FakeProvider(script=['type #1 "invoice"\npress #2\n', "yes"])
+    planner.vendor, planner.model = "ollama", "m"
+    monkeypatch.setattr("glide.server.session.get_provider", lambda *_: planner)
+    monkeypatch.setattr("glide.server.session.scripted", lambda spec: False)  # stands in for a real model
+
+    async def run():
+        async with client(target=None, platform="macos", decider="fake", data_dir=str(tmp_path)) as (ws, s):
+            s.state["frontmost_app"] = "Claude"
+            await send(ws, "ax.elements", **payload(chat))
+            await asyncio.sleep(0.05)
+            await send(ws, "input.text.append", text="Find the invoice about cars in FixtureApp")
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"] == 'open "FixtureApp"' and c["asked"] is True
+            await send(ws, "computer.command.results", results=[dict(cmd_id=c["cmd_id"], at=1, ok=True)])
+            await asyncio.sleep(0.1)
+            assert planner.calls == []  # it waits for that app's controls
+            await send(ws, "ax.elements", **payload(FIELD, SEARCH, table="t2"))
+            c = (await until(ws, "computer.commands"))["cmds"][0]
+            assert c["line"] == 'type #1 "invoice"' and c["element"]["table"] == "t2"
+            assert "Prompt" not in planner.calls[0]["messages"][1].content
+            assert 'open "FixtureApp" (ok)' in planner.calls[0]["messages"][1].content
+
+    asyncio.run(run())

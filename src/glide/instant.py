@@ -578,6 +578,19 @@ def match_elements(text: str, table) -> list[str] | None:
     return lines or None
 
 
+_NAMED_APP = re.compile(
+    r"\b(?:[Ii]n|[Uu]sing|[Ii]nside)\s+(?:the\s+)?(?:([A-Z][\w.+-]*(?:\s+[A-Z][\w.+-]*){0,2})(?:\s+app\b)?|([a-z]\w*(?:\s+[a-z]\w*)?)\s+app\b)"
+)
+
+
+def named_app(text: str) -> str | None:
+    """The app a request says it is about: "in Calculator, work out ...",
+    "find the note in the notes app". Only a candidate ("in Paris" gives one
+    too): the client says whether an app by that name exists."""
+    m = _NAMED_APP.search(text)
+    return (m.group(1) or m.group(2)).rstrip(".") if m else None
+
+
 _BREATH = re.compile(r"(?<=[.!?;])\s+|\s*,?\s*\b(?:and then|then)\b\s*", re.I)
 _BREATH_AND = re.compile(_BREATH.pattern + r"|\s*,?\s*\band\b\s*|\s*,\s*", re.I)
 

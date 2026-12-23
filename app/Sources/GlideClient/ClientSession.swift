@@ -531,7 +531,7 @@ public final class ClientSession {
         // No target app (whole screen): the app in front, the one being acted
         // on. Naming its buttons and fields lets a model write `type #3 "Jev"`
         // instead of guessing pixels and forgetting to click the field first.
-        let front: NSRunningApplication? = config.targetApp == nil ? Apps.frontmostWorkApp : nil
+        let front: NSRunningApplication? = config.targetApp == nil ? executor.actingApp ?? Apps.frontmostWorkApp : nil
         if config.targetApp == nil {
             guard let f = front, f.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return }
         }
@@ -1029,6 +1029,16 @@ public final class ClientSession {
             if let o = overlay { o.model.showError(o.visibleToCapture ? "Blocked by another app" : note) }
         }
         events.commandDone(cmd, out)
+        if out.ok, out.via == "workspace" {
+            // An app opened behind another changes no pixel, so no frame comes
+            // to bring its controls: read them now, and again once it is up.
+            for delay in [0.2, 1.2] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in
+                    guard let self, let seq = self.frames.keys.max(), let m = self.latest else { return }
+                    self.refreshElements(seq: seq, mapping: m)
+                }
+            }
+        }
         if !queue.isEmpty {
             DispatchQueue.main.async { [weak self] in self?.pump() }
         }

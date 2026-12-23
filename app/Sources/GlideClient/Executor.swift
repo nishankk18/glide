@@ -170,6 +170,13 @@ public final class Executor {
     /// Runs a shortcut through the app's menu (MenuShortcut). Replaceable in tests.
     public var runShortcut: ([String], pid_t) -> String? = { MenuShortcut.run($0, pid: $1) }
 
+    /// Background: the app this request is working in. Its controls are the
+    /// ones to list, even when the user switches to another app meanwhile.
+    public var actingApp: NSRunningApplication? {
+        guard mode == .background, let pid = lastPID, isRunning(pid) else { return nil }
+        return NSRunningApplication(processIdentifier: pid)
+    }
+
     /// A new request is about the app in front of the user, not the one the
     /// last request ended in.
     public func beginTask() {

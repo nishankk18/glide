@@ -76,8 +76,9 @@ import Testing
         alive = []
         #expect(e.targetPID(at: nil) != 4242)  // it quit: never post there
         alive = [4242]
+        #expect(executor(.drive, opens: opens).actingApp == nil)
         e.beginTask()
-        #expect(e.lastPID == nil && e.targetPID(at: nil) != 4242)
+        #expect(e.actingApp == nil && e.lastPID == nil && e.targetPID(at: nil) != 4242)
     }
 
     @Test func aShortcutRunsThroughTheAppsMenu() {

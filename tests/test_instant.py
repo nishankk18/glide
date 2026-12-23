@@ -684,3 +684,35 @@ def test_what_to_type_is_told_from_how_it_was_said():
     assert match_elements("search for gliders", t) == ['type #10 "gliders"', "press #11"]
     assert match_elements("search for gliders and open the first one", t) is None
     assert match_elements("search for gliders", _table(NAME)) is None
+
+
+@pytest.mark.parametrize(
+    "text,name",
+    [
+        ("Search for invoice in FixtureApp and open the second result", "FixtureApp"),
+        ("In Calculator, work out 12 times 8", "Calculator"),
+        ("find my packing list in the notes app", "notes"),
+        ("write a tweet using Google Chrome", "Google Chrome"),
+        ("find hotels in Paris", "Paris"),  # a candidate; the client knows no such app
+        ("sign in to my account", None),
+        ("put it in the search box", None),
+    ],
+)
+def test_the_app_a_request_names(text, name):
+    assert instant.named_app(text) == name
+
+
+def test_return_in_a_message_box_asks_first():
+    """A test run typed into a chat and pressed Return: the message was sent."""
+    from glide.commands import parse_line
+    from glide.safety.gate import SafetyGate
+
+    def verdict(line, role, title):
+        g = SafetyGate(None, platform="macos")
+        el = dict(n=1, role=role, title=title)
+        return asyncio.run(g.assess(parse_line(line, width=1000, height=800), targets=[el])).action
+
+    assert verdict("press return", "AXTextArea", "Prompt") == "confirm"
+    assert verdict("press return", "AXTextArea", "Search") == "allow"
+    assert verdict("press return", "AXTextField", "City") == "allow"
+    assert verdict("press space", "AXTextArea", "Prompt") == "allow"

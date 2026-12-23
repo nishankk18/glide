@@ -67,6 +67,7 @@ from ..commands import (
     element_dialog,
     element_name,
     element_names,
+    element_role,
     quote,
 )
 from ..decide import base as q
@@ -516,8 +517,17 @@ class SafetyGate:
         button backs out (Cancel, No)."""
         if under and risky(under):
             return f"target is {under}"
+        keys = set(cmd.args["keys"]) if cmd.verb == "press" else {cmd.args.get("key")} if cmd.verb == "hold" else set()
         for el in SafetyGate._elements(cmd, targets):
             names = element_names(el)
+            if (
+                "return" in keys
+                and element_role(el) == "textarea"
+                and not any(re.search(r"\bsearch\b", n, re.I) for n in names)
+            ):
+                # A chat's message box is a text area with a harmless name, and
+                # Return there sends. In a document it only adds a line.
+                return f"Return may send what is in {element_describe(el)}"
             if any(risky(n) for n in names):
                 return f"target is {element_describe(el)}"
             dialog = element_dialog(el)
