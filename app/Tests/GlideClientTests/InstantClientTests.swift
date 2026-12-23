@@ -58,7 +58,7 @@ import Testing
         #expect(e.execute(site, mapping: nil).error == "open_not_found")
         #expect(e.execute(site, mapping: nil, asked: true).observed["open"] == "site")
         #expect(opens.calls.map(\.1) == [true, true])
-        for bad in ["http://github.com", "https://user:pw@github.com", "https://localhost", "https://a.com:81", "file:///etc"] {
+        for bad in ["http://github.com", "https://user:pw@example.com", "https://localhost", "https://a.com:81", "file:///etc"] {
             #expect(OpenTarget.site(bad) == nil)
         }
         #expect(executor(.background, target: "Safari", opens: opens).execute(site, mapping: nil, asked: true).error == "off_target_app")

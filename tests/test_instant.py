@@ -600,7 +600,7 @@ def test_everyday_requests_on_a_mac(text, front, lines):
         ("look up gliders on wikipedia", "https://en.wikipedia.org/w/index.php?search=gliders"),
         ("open report.pdf", None),
         ("open notes.app", None),
-        ("open user@github.com", None),
+        ("open me@github", None),
         ("go to github.com:8080", None),
         ("google " + "x" * 300, None),
     ],
@@ -633,6 +633,7 @@ def test_gate_asked_lines():
 def test_asked_open_is_marked_and_a_name_that_is_no_app_goes_to_the_model(monkeypatch):
     async def run():
         async with client(mode="background") as (ws, s):
+            s.platform = "macos"  # web addresses and spoken app names are for the Mac app
             await send(ws, "input.text.append", text="go to github.com")
             c = (await until(ws, "computer.commands"))["cmds"][0]
             assert c["line"] == 'open "https://github.com"' and c["asked"] is True
