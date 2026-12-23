@@ -126,6 +126,11 @@ public final class BrainProcess {
         p.environment = BrainLaunch.childEnvironment(base: baseEnvironment, keys: keys)
         let log = logURL
         // Owner-only log (0600): it never holds keys, but it holds what the brain said.
+        // The last run's log stays as brain.previous.log: when Glide stopped by
+        // itself, starting it again used to wipe the only trace of why.
+        let previous = log.deletingPathExtension().appendingPathExtension("previous.log")
+        try? FileManager.default.removeItem(at: previous)
+        try? FileManager.default.moveItem(at: log, to: previous)
         FileManager.default.createFile(atPath: log.path, contents: nil, attributes: [.posixPermissions: 0o600])
         if let h = try? FileHandle(forWritingTo: log) {
             p.standardOutput = h

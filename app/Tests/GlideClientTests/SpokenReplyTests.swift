@@ -12,7 +12,7 @@ import Testing
 
     /// Renders `u` and returns (frames, sample rate, peak 0...1).
     static func render(_ u: AVSpeechUtterance, to path: String?) async -> (frames: Int, rate: Double, peak: Float) {
-        let synth = AVSpeechSynthesizer()
+        let synth = SystemSpeech.shared  // never released: see SystemSpeech
         var frames = 0, rate = 0.0
         var peak: Float = 0
         var file: AVAudioFile?
@@ -49,6 +49,7 @@ import Testing
         #expect(speech.utterance("   ") == nil)  // a blank line is never spoken
         let u = try #require(speech.utterance("  \(Self.reply)\n"))
         #expect(u.speechString == Self.reply)
+        #expect(SystemSpeech().synth === speech.synth)
         let out = ProcessInfo.processInfo.environment["GLIDE_REPLY_WAV"]
         let r = await Self.render(u, to: out)
         #expect(r.rate > 0)

@@ -60,7 +60,11 @@ public enum Speech {
 
 public final class SystemSpeech: SpeechEngine {
     public let name = "system"
-    let synth = AVSpeechSynthesizer()
+    /// One for the app's lifetime. macOS still calls into a synthesizer after
+    /// its last word; releasing it then (a reconnect or a new voice setting
+    /// made another) crashed inside TextToSpeech.
+    nonisolated(unsafe) static let shared = AVSpeechSynthesizer()
+    var synth: AVSpeechSynthesizer { Self.shared }
     let voice: AVSpeechSynthesisVoice?
     let rate: Float
 
